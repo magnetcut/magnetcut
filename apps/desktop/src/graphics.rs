@@ -7,7 +7,8 @@
 //! next one.
 
 use serde::Serialize;
-use std::path::{Path, PathBuf};
+
+use crate::flag_file::FlagFile;
 
 /// Where the setting exists.
 const SUPPORTED: bool = cfg!(target_os = "linux");
@@ -37,7 +38,7 @@ const HARDWARE_DECODERS: &[&str] = &[
 ];
 
 pub struct Graphics {
-    preference: Option<PathBuf>,
+    preference: FlagFile,
     /// This run's: what the preference said at launch.
     accelerated: bool,
 }
@@ -49,10 +50,6 @@ pub struct Status {
     enabled: bool,
     /// This run's.
     active: bool,
-}
-
-fn enabled(path: &Path) -> bool {
-    std::fs::read_to_string(path).is_ok_and(|value| value == "enabled\n")
 }
 
 /// GST_PLUGIN_FEATURE_RANK with the hardware decoders ranked out, after what
@@ -69,9 +66,8 @@ fn ranked_out(existing: Option<&str>) -> String {
 
 impl Graphics {
     pub fn new(identifier: &str) -> Self {
-        let preference =
-            dirs::config_dir().map(|path| path.join(identifier).join("gpu-acceleration"));
-        let accelerated = !SUPPORTED || preference.as_deref().is_some_and(enabled);
+        let preference = FlagFile::at(dirs::config_dir(), identifier, "gpu-acceleration");
+        let accelerated = !SUPPORTED || preference.enabled();
         Self {
             preference,
             accelerated,
@@ -100,7 +96,7 @@ impl Graphics {
     fn status(&self) -> Status {
         Status {
             supported: SUPPORTED,
-            enabled: self.preference.as_deref().is_some_and(enabled),
+            enabled: self.preference.enabled(),
             active: self.accelerated,
         }
     }
@@ -119,14 +115,7 @@ pub fn set_gpu_acceleration(
     if !SUPPORTED {
         return Err("GPU acceleration is always on here".into());
     }
-    let preference = state
-        .preference
-        .as_ref()
-        .ok_or("No configuration directory")?;
-    let parent = preference.parent().ok_or("No configuration directory")?;
-    std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    std::fs::write(preference, if enabled { "enabled\n" } else { "disabled\n" })
-        .map_err(|error| error.to_string())?;
+    state.preference.set(enabled)?;
     Ok(state.status())
 }
 
@@ -144,16 +133,5 @@ mod tests {
             ranked_out(Some("avdec_h264:MAX")),
             format!("avdec_h264:MAX,{alone}")
         );
-    }
-
-    #[test]
-    fn off_unless_enabled() {
-        let path = std::env::temp_dir().join(format!("magnetcut-gpu-{}", std::process::id()));
-        for (value, on) in [("enabled\n", true), ("disabled\n", false), ("", false)] {
-            std::fs::write(&path, value).unwrap();
-            assert_eq!(enabled(&path), on);
-        }
-        std::fs::remove_file(&path).unwrap();
-        assert!(!enabled(&path));
     }
 }
