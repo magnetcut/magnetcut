@@ -7,44 +7,8 @@ export interface DiskFileInfo {
 	name: string;
 	size: number;
 	lastModified: number;
-}
-
-// The most the desktop app returns at once (MAX_READ in media.rs).
-const MAX_READ = 64 * 1024 * 1024;
-
-// What the file picker offers, as types: the editor tells media apart by them.
-const MIME_TYPES: Record<string, string> = {
-	mp4: "video/mp4",
-	m4v: "video/mp4",
-	mov: "video/quicktime",
-	mkv: "video/x-matroska",
-	webm: "video/webm",
-	avi: "video/x-msvideo",
-	mts: "video/mp2t",
-	m2ts: "video/mp2t",
-	ts: "video/mp2t",
-	"3gp": "video/3gpp",
-	mp3: "audio/mpeg",
-	m4a: "audio/mp4",
-	aac: "audio/aac",
-	wav: "audio/wav",
-	flac: "audio/flac",
-	ogg: "audio/ogg",
-	oga: "audio/ogg",
-	opus: "audio/opus",
-	png: "image/png",
-	jpg: "image/jpeg",
-	jpeg: "image/jpeg",
-	gif: "image/gif",
-	webp: "image/webp",
-	avif: "image/avif",
-	bmp: "image/bmp",
-	svg: "image/svg+xml",
-};
-
-function mimeTypeFromName({ name }: { name: string }) {
-	const extension = name.split(".").pop()?.toLowerCase() ?? "";
-	return MIME_TYPES[extension] ?? "";
+	/** Its MIME type, by its extension: the editor tells media apart by it. */
+	type: string;
 }
 
 /**
@@ -58,30 +22,39 @@ export class DiskFile {
 	readonly lastModified: number;
 	readonly type: string;
 
-	constructor({ path, name, size, lastModified }: DiskFileInfo) {
+	constructor({ path, name, size, lastModified, type }: DiskFileInfo) {
 		this.path = path;
 		this.name = name;
 		this.size = size;
 		this.lastModified = lastModified;
-		this.type = mimeTypeFromName({ name });
+		this.type = type;
 	}
 
+	/**
+	 * Bytes `start..end`, fewer only at its end. The desktop app returns at
+	 * most so much at once: the rest is asked for until it's all there.
+	 */
 	async read({ start, end }: { start: number; end: number }) {
-		const bytes = await invoke<ArrayBuffer>("read_media_file", {
-			path: this.path,
-			start,
-			end,
-		});
-		return new Uint8Array(bytes);
+		const bytes = new Uint8Array(Math.max(0, end - start));
+		let length = 0;
+		while (length < bytes.length) {
+			const piece = new Uint8Array(
+				await invoke<ArrayBuffer>("read_media_file", {
+					path: this.path,
+					start: start + length,
+					end,
+				}),
+			);
+			if (piece.length === 0) break;
+			bytes.set(piece, length);
+			length += piece.length;
+		}
+		return length === bytes.length ? bytes : bytes.slice(0, length);
 	}
 
 	/** All of it, in memory, as `File.arrayBuffer` would. */
 	async arrayBuffer(): Promise<ArrayBuffer> {
-		const bytes = new Uint8Array(this.size);
-		for (let start = 0; start < this.size; start += MAX_READ) {
-			const end = Math.min(this.size, start + MAX_READ);
-			bytes.set(await this.read({ start, end }), start);
-		}
+		const bytes = await this.read({ start: 0, end: this.size });
 		return bytes.buffer;
 	}
 
@@ -129,6 +102,14 @@ export async function openDiskFile({
 }): Promise<DiskFile | null> {
 	const info = await invoke<DiskFileInfo | null>("media_file_info", { path });
 	return info ? new DiskFile(info) : null;
+}
+
+/**
+ * Files the editor has no more use for, as no project it keeps names them:
+ * the desktop app stops keeping them for it.
+ */
+export function forgetDiskFiles({ paths }: { paths: string[] }): Promise<void> {
+	return invoke("forget_media_files", { paths });
 }
 
 /** Shows a file the editor was given where it is, in Finder or Explorer. */

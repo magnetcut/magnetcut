@@ -26,14 +26,15 @@ mod encode;
 #[cfg(target_os = "linux")]
 #[path = "linux/encode.rs"]
 mod encode;
+mod frame_reader;
 mod frames;
 #[cfg(windows)]
 #[path = "windows/media_foundation.rs"]
 mod media_foundation;
 // Finishes an MP4's index after its writer: the film's details and the
 // program that wrote it, on every system and in mediabunny's MP4s
-// (`write_mp4_details`); on Windows, subtitle tracks; on a Mac, the index
-// moved to the front. Its subtitle samples, Linux's too.
+// (`commit_export_file`); on Windows, subtitle tracks; on a Mac, the index
+// moved to the front. Its subtitle samples, the Mac's and Linux's too.
 mod mp4_index;
 #[cfg(target_os = "linux")]
 #[path = "linux/pipeline.rs"]
@@ -58,8 +59,8 @@ use std::thread::{self, JoinHandle};
 use compositor::FrameDescriptor;
 use gpu::GpuContext;
 use serde::{Deserialize, Serialize};
-use tauri::State;
 use tauri::ipc::{InvokeBody, Request};
+use tauri::{Manager, State};
 
 use crate::activity::Activity;
 use crate::export::{self, Exports};
@@ -73,13 +74,32 @@ use settings::{
     VideoCodec, VideoSettings,
 };
 
-pub use settings::FileTags;
+use settings::FileTags;
 
-/// Writes the film's details into the MP4 at `path`, as the native export
-/// writes them into its own (`mp4_index.rs`): for mediabunny's, whose
-/// iTunes items say no place or camera to Apple's frameworks or Android's.
-pub fn write_mp4_details(path: &Path, tags: &FileTags) -> Result<(), String> {
-    mp4_index::finish(path, &[], (0, 0), tags)
+/// Puts an export the editor made (mediabunny's) in the place of the file
+/// picked for it, with its details, `tags`, written into it first if it's an
+/// MP4, as the native export writes them into its own (`mp4_index.rs`):
+/// mediabunny's iTunes items say no place or camera to Apple's frameworks or
+/// Android's.
+#[tauri::command]
+pub async fn commit_export_file(
+    app: tauri::AppHandle,
+    id: u32,
+    tags: Option<FileTags>,
+) -> Result<(), String> {
+    export::off_the_main_thread(move || {
+        app.state::<Exports>().commit(id, |written, target| {
+            let is_mp4 = target
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("mp4"));
+            match tags.filter(|_| is_mp4) {
+                Some(tags) => mp4_index::finish(written, &[], (0, 0), &tags)
+                    .map_err(|error| format!("Couldn't write the film's details: {error}")),
+                None => Ok(()),
+            }
+        })
+    })
+    .await
 }
 
 /// The exports being made, by id.

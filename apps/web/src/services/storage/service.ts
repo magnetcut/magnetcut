@@ -3,8 +3,10 @@ import { hasFileTags, normalizeFileTags } from "@/project/file-tags";
 import { getProjectDurationFromScenes } from "@/timeline/scenes";
 import type { MediaAsset, MediaProxy } from "@/media/types";
 import {
+	canReadDiskFiles,
 	createObjectUrl,
 	DiskFile,
+	forgetDiskFiles,
 	type MediaFile,
 	openDiskFile,
 } from "@/media/disk-file";
@@ -85,6 +87,13 @@ async function openMediaOnDisk({
 
 /** Where a proxy kept in storage is, beside its asset's file. */
 const proxyKey = ({ id }: { id: string }) => `${id}.proxy`;
+
+/** The files on disk an asset names: itself, and its proxy. */
+function diskPathsOf({ metadata }: { metadata: MediaAssetData }): string[] {
+	return [metadata.path, metadata.proxy?.path].filter((path): path is string =>
+		Boolean(path),
+	);
+}
 
 function describeProxy({ proxy }: { proxy: MediaProxy }): MediaProxyData {
 	return {
@@ -428,13 +437,15 @@ class StorageService {
 		} else {
 			await mediaAssetsAdapter.remove(key);
 		}
+		const proxyData = proxy ? describeProxy({ proxy }) : undefined;
 		await mediaMetadataAdapter.set({
 			key: id,
-			value: {
-				...metadata,
-				proxy: proxy ? describeProxy({ proxy }) : undefined,
-			},
+			value: { ...metadata, proxy: proxyData },
 		});
+		const replaced = metadata.proxy?.path;
+		if (replaced && replaced !== proxyData?.path) {
+			await this.forgetUnusedDiskFiles({ paths: [replaced] });
+		}
 	}
 
 	/** An asset's proxy, if it has one that's still there. */
@@ -582,6 +593,9 @@ class StorageService {
 		const { mediaMetadataAdapter, mediaAssetsAdapter } =
 			this.getProjectMediaAdapters({ projectId });
 
+		// A file on disk stays the editor's to read: removing an asset can be
+		// undone, and the editor can't be given a file again by itself. They
+		// go with their projects (`deleteProjectMedia`).
 		await Promise.all([
 			mediaAssetsAdapter.remove(id),
 			mediaAssetsAdapter.remove(proxyKey({ id })),
@@ -597,10 +611,54 @@ class StorageService {
 		const { mediaMetadataAdapter, mediaAssetsAdapter } =
 			this.getProjectMediaAdapters({ projectId });
 
+		const paths = await this.listDiskPaths({ projectId });
 		await Promise.all([
 			mediaMetadataAdapter.clear(),
 			mediaAssetsAdapter.clear(),
 		]);
+		await this.forgetUnusedDiskFiles({ paths });
+	}
+
+	/** The files on disk a project's media name. */
+	private async listDiskPaths({
+		projectId,
+	}: {
+		projectId: string;
+	}): Promise<string[]> {
+		const { mediaMetadataAdapter } = this.getProjectMediaAdapters({
+			projectId,
+		});
+		const paths: string[] = [];
+		for (const id of await mediaMetadataAdapter.list()) {
+			const metadata = await mediaMetadataAdapter.get(id);
+			if (metadata) paths.push(...diskPathsOf({ metadata }));
+		}
+		return paths;
+	}
+
+	/**
+	 * Lets the desktop app forget those of `paths` that no project names any
+	 * more: it keeps every file it was given until then. Only once every
+	 * project has been looked through: a file still in use is never let go.
+	 */
+	private async forgetUnusedDiskFiles({
+		paths,
+	}: {
+		paths: string[];
+	}): Promise<void> {
+		if (!canReadDiskFiles() || paths.length === 0) return;
+		try {
+			const inUse = new Set<string>();
+			for (const projectId of await this.projectsAdapter.list()) {
+				for (const path of await this.listDiskPaths({ projectId })) {
+					inUse.add(path);
+				}
+			}
+			const unused = paths.filter((path) => !inUse.has(path));
+			if (unused.length > 0) await forgetDiskFiles({ paths: unused });
+		} catch (error) {
+			console.warn("Couldn't let go of files no project uses", error);
+		}
 	}
 
 	async clearAllData(): Promise<void> {
