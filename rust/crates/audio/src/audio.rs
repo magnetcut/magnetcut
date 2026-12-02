@@ -11,7 +11,7 @@ mod stretch;
 #[cfg(test)]
 mod tests;
 
-pub use chain::{ApplyAudioEffectsOptions, AudioEffectsChain, apply_audio_effects};
+pub use chain::{AudioEffectsChain, eq_response};
 pub use loudness::LoudnessMeter;
 pub use settings::AudioEffectSettings;
 pub use stretch::{TimeStretchOptions, time_stretch};

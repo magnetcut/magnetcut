@@ -87,24 +87,7 @@ impl AudioEffectsChain {
                     .map(|&q| Coefficients::new(Design::HighPass { frequency, q }, rate)),
             );
         }
-        filters.extend(settings.eq_bands().into_iter().map(|band| {
-            let design = match band {
-                EqBand::LowShelf { gain, frequency } => Design::LowShelf {
-                    frequency: f64::from(frequency),
-                    gain: f64::from(gain),
-                },
-                EqBand::Peak { gain, frequency, q } => Design::Peak {
-                    frequency: f64::from(frequency),
-                    q: f64::from(q),
-                    gain: f64::from(gain),
-                },
-                EqBand::HighShelf { gain, frequency } => Design::HighShelf {
-                    frequency: f64::from(frequency),
-                    gain: f64::from(gain),
-                },
-            };
-            Coefficients::new(design, rate)
-        }));
+        filters.extend(eq_filters(settings, rate));
         if !filters.is_empty() {
             stages.push(Stage::Filters(FilterBank::new(filters, channels)));
         }
@@ -162,36 +145,44 @@ impl AudioEffectsChain {
     }
 }
 
-pub struct ApplyAudioEffectsOptions<'a> {
-    /// One slice per channel, all the same length.
-    pub channels: &'a [&'a [f32]],
-    pub sample_rate: u32,
-    pub settings: &'a AudioEffectSettings,
+/// The equaliser's biquads, as the chain runs them: none when it's off.
+fn eq_filters(settings: &AudioEffectSettings, rate: f64) -> impl Iterator<Item = Coefficients> {
+    settings.eq_bands().into_iter().map(move |band| {
+        let design = match band {
+            EqBand::LowShelf { gain, frequency } => Design::LowShelf {
+                frequency: f64::from(frequency),
+                gain: f64::from(gain),
+            },
+            EqBand::Peak { gain, frequency, q } => Design::Peak {
+                frequency: f64::from(frequency),
+                q: f64::from(q),
+                gain: f64::from(gain),
+            },
+            EqBand::HighShelf { gain, frequency } => Design::HighShelf {
+                frequency: f64::from(frequency),
+                gain: f64::from(gain),
+            },
+        };
+        Coefficients::new(design, rate)
+    })
 }
 
-/// A whole clip's sound through its processors. As long as the input, and
-/// lined up with it: the chain's latency is made up. The echo and the reverb
-/// stop at the clip's end, as its sound does.
-pub fn apply_audio_effects(
-    ApplyAudioEffectsOptions {
-        channels,
-        sample_rate,
-        settings,
-    }: ApplyAudioEffectsOptions,
-) -> Vec<Vec<f32>> {
-    let mut chain = AudioEffectsChain::new(settings, sample_rate, channels.len());
-    let mut output = chain.process(channels);
-    let latency = chain.latency();
-    if latency > 0 {
-        let length = channels.first().map_or(0, |channel| channel.len());
-        let silence = vec![0.0f32; latency];
-        let silences = vec![silence.as_slice(); channels.len()];
-        let rest = chain.process(&silences);
-        for (channel, rest) in output.iter_mut().zip(rest) {
-            channel.extend(rest);
-            channel.drain(..latency);
-            channel.truncate(length);
-        }
-    }
-    output
+/// The equaliser's gain, dB, at each frequency (Hz), as the chain at this
+/// sample rate applies it: for drawing its curve. Flat when it's off.
+pub fn eq_response(
+    settings: &AudioEffectSettings,
+    sample_rate: u32,
+    frequencies: &[f64],
+) -> Vec<f64> {
+    let rate = f64::from(sample_rate.max(1));
+    let filters: Vec<Coefficients> = eq_filters(settings, rate).collect();
+    frequencies
+        .iter()
+        .map(|&frequency| {
+            filters
+                .iter()
+                .map(|filter| 20.0 * filter.magnitude(frequency, rate).log10())
+                .sum()
+        })
+        .collect()
 }

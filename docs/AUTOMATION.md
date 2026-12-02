@@ -227,9 +227,9 @@ as cheaply in tokens as the job allows. Nothing leaves the computer. What's buil
   putting all of it back; the film exported with the edits redone.
 - Phase 3, most of it. `listen`: the transcript in lines and the words numbered, each with its
   start and end in seconds (Whisper, as the Captions panel runs it), silences (50 ms windows
-  under -45 dBFS, half a second or more by default), and loudness as BS.1770 measures it
-  (integrated LUFS, Brecht De Man's K-weighting, which gives the spec's coefficients at 48 kHz:
-  a 997 Hz tone at -20 dBFS in both channels measures -20.00) and the sample peak. `find`:
+  under -45 dBFS, half a second or more by default), and loudness as BS.1770 measures it, by
+  the export's own meter (`rust/crates/audio`, through wasm): integrated LUFS and the true peak
+  in dBTP. `find`:
   faces and plates (Find faces and Find plates, each a Hide region) and black bars. A model not
   downloaded yet is asked for in the window, Download or Not now, never fetched on the agent's
   word. `edit` gains `remove`: stretches taken out of every track and closed up, a clip across

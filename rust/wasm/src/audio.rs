@@ -99,34 +99,39 @@ export interface AudioEffectSettings {
     reverbWidth?: number;
     reverbMix?: number;
 }
-
-export interface ApplyAudioEffectsOptions {
-    /** One per channel, all the same length. */
-    channels: Float32Array[];
-    sampleRate: number;
-    settings: AudioEffectSettings;
-}
 "#;
 
-/// A whole clip's sound through its effects (`audio::apply_audio_effects`):
-/// as long as the input and lined up with it.
-#[wasm_bindgen(js_name = applyAudioEffects, unchecked_return_type = "Float32Array[]")]
-pub fn apply_audio_effects(
-    #[wasm_bindgen(unchecked_param_type = "ApplyAudioEffectsOptions")] options: JsValue,
-) -> Result<Array, JsValue> {
-    let object: Object = options
+/// Every setting's default, which is the editor's (the inspector shows it
+/// for a setting a clip hasn't got). Each number as the shortest decimal
+/// that reads back as the same f32: 0.35, not 0.3499999940395355.
+#[wasm_bindgen(
+    js_name = defaultAudioEffectSettings,
+    unchecked_return_type = "Required<AudioEffectSettings>"
+)]
+pub fn default_audio_effect_settings() -> Result<JsValue, JsValue> {
+    let defaults: Object = serde_wasm_bindgen::to_value(&AudioEffectSettings::default())?
         .dyn_into()
-        .map_err(|_| JsValue::from_str("applyAudioEffects expects an options object"))?;
-    let channels = read_channels(Reflect::get(&object, &JsValue::from_str("channels"))?)?;
-    check_lengths(&channels)?;
-    let settings = read_settings(Reflect::get(&object, &JsValue::from_str("settings"))?)?;
-    let slices: Vec<&[f32]> = channels.iter().map(Vec::as_slice).collect();
-    let processed = audio::apply_audio_effects(audio::ApplyAudioEffectsOptions {
-        channels: &slices,
-        sample_rate: read_u32_property(&object, "sampleRate")?,
-        settings: &settings,
-    });
-    Ok(to_arrays(&processed))
+        .map_err(|_| JsValue::from_str("The defaults aren't an object"))?;
+    for entry in Object::entries(&defaults).iter() {
+        let entry: Array = entry.unchecked_into();
+        if let Some(value) = entry.get(1).as_f64() {
+            let shortest = (value as f32).to_string().parse().unwrap_or(value);
+            Reflect::set(&defaults, &entry.get(0), &JsValue::from_f64(shortest))?;
+        }
+    }
+    Ok(defaults.into())
+}
+
+/// The equaliser's gain, dB, at each frequency (Hz), as the chain at this
+/// sample rate applies it (`audio::eq_response`): for drawing its curve.
+#[wasm_bindgen(js_name = eqResponse)]
+pub fn eq_response(
+    #[wasm_bindgen(unchecked_param_type = "AudioEffectSettings")] settings: JsValue,
+    frequencies: &[f64],
+    #[wasm_bindgen(js_name = "sampleRate")] sample_rate: u32,
+) -> Result<Vec<f64>, JsValue> {
+    let settings = read_settings(settings)?;
+    Ok(audio::eq_response(&settings, sample_rate, frequencies))
 }
 
 /// A clip's effects with their state, for streaming its sound through them a

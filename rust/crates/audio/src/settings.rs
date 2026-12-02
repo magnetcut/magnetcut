@@ -1,9 +1,10 @@
 //! What's done to a clip's sound, as the editor stores it. Every field has a
 //! default that leaves the sound alone, so an empty object changes nothing.
+//! The defaults are the editor's too: it reads them from here.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AudioEffectSettings {
     /// How much of the noise RNNoise takes out, 0 to 1: 0 is off, 1 the

@@ -1,4 +1,8 @@
-import { AudioEffectsChain, type AudioEffectSettings } from "magnetcut-wasm";
+import {
+	AudioEffectsChain,
+	defaultAudioEffectSettings,
+	type AudioEffectSettings,
+} from "magnetcut-wasm";
 import type { ParamValues } from "@/params";
 import type { ElementParamDefinition } from "@/params/registry";
 
@@ -9,6 +13,33 @@ import type { ElementParamDefinition } from "@/params/registry";
  * same.
  */
 
+/**
+ * Every setting's default, the Rust chain's: what it does with a setting a
+ * clip hasn't got, so the inspector shows that.
+ */
+export const AUDIO_EFFECT_DEFAULTS = defaultAudioEffectSettings();
+
+type Settings = typeof AUDIO_EFFECT_DEFAULTS;
+type SettingOf<Value> = {
+	[Key in keyof Settings]: Settings[Key] extends Value ? Key : never;
+}[keyof Settings];
+
+/** The equaliser's bands, low to high, as the chain has them. */
+export const EQ_BANDS = (
+	[
+		{ prefix: "eqLow", kind: "lowShelf", name: "Low shelf" },
+		{ prefix: "eqMid1", kind: "peak", name: "Low mids" },
+		{ prefix: "eqMid2", kind: "peak", name: "Mids" },
+		{ prefix: "eqMid3", kind: "peak", name: "High mids" },
+		{ prefix: "eqHigh", kind: "highShelf", name: "High shelf" },
+	] as const
+).map((band) => ({
+	...band,
+	frequency: AUDIO_EFFECT_DEFAULTS[`${band.prefix}Frequency` as const],
+}));
+
+export type EqBand = (typeof EQ_BANDS)[number];
+
 const HUM_OPTIONS = [
 	{ value: "0", label: "Off" },
 	{ value: "50", label: "50 Hz (Europe, most of Asia)" },
@@ -18,27 +49,25 @@ const HUM_OPTIONS = [
 function number({
 	key,
 	label,
-	default: value,
 	min,
 	max,
 	step,
 	dependsOn,
 	unit,
 }: {
-	key: string;
+	key: SettingOf<number>;
 	label: string;
-	default: number;
 	min: number;
 	max: number;
 	step: number;
-	dependsOn?: string;
+	dependsOn?: SettingOf<boolean>;
 	unit?: "percent";
 }): ElementParamDefinition {
 	return {
 		key,
 		label,
 		type: "number",
-		default: value,
+		default: AUDIO_EFFECT_DEFAULTS[key],
 		min,
 		max,
 		step,
@@ -52,10 +81,16 @@ function toggle({
 	key,
 	label,
 }: {
-	key: string;
+	key: SettingOf<boolean>;
 	label: string;
 }): ElementParamDefinition {
-	return { key, label, type: "boolean", default: false, keyframable: false };
+	return {
+		key,
+		label,
+		type: "boolean",
+		default: AUDIO_EFFECT_DEFAULTS[key],
+		keyframable: false,
+	};
 }
 
 /** The settings as clip parameters, by section, in the chain's order. */
@@ -73,7 +108,6 @@ export const AUDIO_EFFECT_SECTIONS: {
 			number({
 				key: "noiseReduction",
 				label: "Reduce noise",
-				default: 0,
 				min: 0,
 				max: 1,
 				step: 0.01,
@@ -83,14 +117,13 @@ export const AUDIO_EFFECT_SECTIONS: {
 				key: "humFrequency",
 				label: "Remove hum",
 				type: "select",
-				default: "0",
+				default: String(AUDIO_EFFECT_DEFAULTS.humFrequency),
 				options: HUM_OPTIONS,
 				keyframable: false,
 			},
 			number({
 				key: "lowCut",
 				label: "Low cut (Hz, 0 is off)",
-				default: 0,
 				min: 0,
 				max: 400,
 				step: 1,
@@ -102,39 +135,28 @@ export const AUDIO_EFFECT_SECTIONS: {
 		title: "Equaliser",
 		params: [
 			toggle({ key: "eqEnabled", label: "Equaliser" }),
-			...(
-				[
-					["eqLow", "Low shelf", 100],
-					["eqMid1", "Low mids", 400],
-					["eqMid2", "Mids", 1500],
-					["eqMid3", "High mids", 4000],
-					["eqHigh", "High shelf", 10000],
-				] as const
-			).flatMap(([prefix, name, frequency]) => [
+			...EQ_BANDS.flatMap((band) => [
 				number({
-					key: `${prefix}Gain`,
-					label: `${name} (dB)`,
-					default: 0,
+					key: `${band.prefix}Gain`,
+					label: `${band.name} (dB)`,
 					min: -24,
 					max: 24,
 					step: 0.5,
 					dependsOn: "eqEnabled",
 				}),
 				number({
-					key: `${prefix}Frequency`,
-					label: `${name} (Hz)`,
-					default: frequency,
+					key: `${band.prefix}Frequency`,
+					label: `${band.name} (Hz)`,
 					min: 20,
 					max: 20000,
 					step: 1,
 					dependsOn: "eqEnabled",
 				}),
-				...(prefix.startsWith("eqMid")
+				...(band.kind === "peak"
 					? [
 							number({
-								key: `${prefix}Q`,
-								label: `${name} width (Q)`,
-								default: 1,
+								key: `${band.prefix}Q`,
+								label: `${band.name} width (Q)`,
 								min: 0.1,
 								max: 10,
 								step: 0.1,
@@ -153,7 +175,6 @@ export const AUDIO_EFFECT_SECTIONS: {
 			number({
 				key: "compressorThreshold",
 				label: "Threshold (dB)",
-				default: -20,
 				min: -80,
 				max: 0,
 				step: 0.5,
@@ -162,7 +183,6 @@ export const AUDIO_EFFECT_SECTIONS: {
 			number({
 				key: "compressorRatio",
 				label: "Ratio",
-				default: 4,
 				min: 1,
 				max: 20,
 				step: 0.1,
@@ -171,7 +191,6 @@ export const AUDIO_EFFECT_SECTIONS: {
 			number({
 				key: "compressorAttack",
 				label: "Attack (ms)",
-				default: 10,
 				min: 0.1,
 				max: 500,
 				step: 0.1,
@@ -180,7 +199,6 @@ export const AUDIO_EFFECT_SECTIONS: {
 			number({
 				key: "compressorRelease",
 				label: "Release (ms)",
-				default: 150,
 				min: 1,
 				max: 3000,
 				step: 1,
@@ -189,7 +207,6 @@ export const AUDIO_EFFECT_SECTIONS: {
 			number({
 				key: "compressorMakeup",
 				label: "Makeup (dB)",
-				default: 0,
 				min: -30,
 				max: 30,
 				step: 0.5,
@@ -205,7 +222,6 @@ export const AUDIO_EFFECT_SECTIONS: {
 			number({
 				key: "echoDelay",
 				label: "Delay (ms)",
-				default: 300,
 				min: 1,
 				max: 2000,
 				step: 1,
@@ -214,7 +230,6 @@ export const AUDIO_EFFECT_SECTIONS: {
 			number({
 				key: "echoFeedback",
 				label: "Feedback",
-				default: 0.35,
 				min: 0,
 				max: 0.95,
 				step: 0.01,
@@ -224,7 +239,6 @@ export const AUDIO_EFFECT_SECTIONS: {
 			number({
 				key: "echoMix",
 				label: "Mix",
-				default: 0.3,
 				min: 0,
 				max: 1,
 				step: 0.01,
@@ -240,16 +254,15 @@ export const AUDIO_EFFECT_SECTIONS: {
 			toggle({ key: "reverbEnabled", label: "Reverb" }),
 			...(
 				[
-					["reverbRoomSize", "Room size", 0.5],
-					["reverbDamping", "Damping", 0.5],
-					["reverbWidth", "Width", 1],
-					["reverbMix", "Mix", 0.25],
+					["reverbRoomSize", "Room size"],
+					["reverbDamping", "Damping"],
+					["reverbWidth", "Width"],
+					["reverbMix", "Mix"],
 				] as const
-			).map(([key, label, value]) =>
+			).map(([key, label]) =>
 				number({
 					key,
 					label,
-					default: value,
 					min: 0,
 					max: 1,
 					step: 0.01,
