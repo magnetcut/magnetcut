@@ -344,7 +344,11 @@ export const AUDIO_EFFECT_PRESETS: {
 	},
 ];
 
-/** A clip's parameters with a preset's settings: every effect setting reset first. */
+/**
+ * A clip's parameters with a preset's settings: every effect setting reset to
+ * its default first. Written out, not left out: a timeline update merges a
+ * patch's parameters into the clip's, so a missing one keeps its old value.
+ */
 export function applyAudioEffectPreset({
 	params,
 	preset,
@@ -353,7 +357,7 @@ export function applyAudioEffectPreset({
 	preset: (typeof AUDIO_EFFECT_PRESETS)[number];
 }): ParamValues {
 	const next: ParamValues = { ...params };
-	for (const param of AUDIO_EFFECT_PARAMS) delete next[param.key];
+	for (const param of AUDIO_EFFECT_PARAMS) next[param.key] = param.default;
 	return { ...next, ...preset.values };
 }
 
