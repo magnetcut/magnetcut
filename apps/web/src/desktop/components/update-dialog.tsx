@@ -11,6 +11,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
+import { formatMegabytes } from "@/export/summary";
 import { useAppDialogsStore } from "../app-dialogs-store";
 import { useSettingsStore } from "../settings-store";
 import {
@@ -18,11 +19,6 @@ import {
 	describeError,
 	installUpdate,
 } from "../updates";
-
-function formatMegabytes({ bytes }: { bytes: number }): string {
-	const megabytes = bytes / 1e6;
-	return `${megabytes < 10 ? megabytes.toFixed(1) : Math.round(megabytes)} MB`;
-}
 
 /** A newer version, with its notes: install it now, later, or never. */
 export function UpdateDialog() {

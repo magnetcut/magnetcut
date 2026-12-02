@@ -4,7 +4,7 @@ import type { TransitionParamValue } from "@/timeline";
 import type { TransitionDefinition, TransitionParamControl } from "./catalog";
 
 /** One of a transition's parameters in the inspector. */
-export interface TransitionParamField {
+interface TransitionParamField {
 	param: ParamDefinition;
 	/** Its value when the transition doesn't set one: the type's, or the shader's. */
 	initial: TransitionParamValue;

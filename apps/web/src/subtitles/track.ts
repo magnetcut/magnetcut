@@ -154,7 +154,7 @@ export function fixTrackDurations({
  * says otherwise, so bold is said only on a track where some lines aren't.
  * Saved with `script` (an ASS or SSA file's styles), each line is in its own
  * style, and the markup says only what that style doesn't. */
-export function getSubtitleCues({
+function getSubtitleCues({
 	track,
 	script,
 }: {

@@ -64,15 +64,6 @@ pub fn retime(cues: &mut [Cue], retime: Retime) {
     }
 }
 
-/// How fast a cue asks to be read, in characters a second.
-pub fn reading_speed(cue: &Cue) -> f64 {
-    let characters = plain(&cue.text)
-        .chars()
-        .filter(|character| *character != '\n')
-        .count();
-    characters as f64 / (cue.end - cue.start).max(0.001)
-}
-
 /// Each cue ending at least `gap` before the next starts, by ending sooner:
 /// how many were changed. The cues in order of their start.
 pub fn fix_overlaps(cues: &mut [Cue], gap: f64) -> usize {
@@ -265,14 +256,6 @@ mod tests {
         // The later line marked earlier, or both at one time.
         assert_eq!(Retime::two_points((10.0, 20.0), (50.0, 15.0)), None);
         assert_eq!(Retime::two_points((10.0, 20.0), (50.0, 20.0)), None);
-    }
-
-    #[test]
-    fn measures_reading_speed() {
-        assert!(near(
-            reading_speed(&cue(0.0, 2.0, "<i>Hello</i>\nworld")),
-            5.0
-        ));
     }
 
     #[test]

@@ -220,7 +220,7 @@ export function spokenTrackName({ track }: { track: TextTrack }): string {
 		: SPOKEN_TRACK_NAME;
 }
 
-export interface SpeakProgress {
+interface SpeakProgress {
 	index: number;
 	count: number;
 }

@@ -119,7 +119,7 @@ export async function openExportFile({
 }
 
 /** The folder of a file's path. */
-export function getFolderOf({ path }: { path: string }): string {
+function getFolderOf({ path }: { path: string }): string {
 	return path.replace(/[\\/][^\\/]*$/, "");
 }
 

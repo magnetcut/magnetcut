@@ -8,7 +8,7 @@ import { useSettingsStore } from "../settings-store";
 import { checkForUpdatesNow } from "../updates";
 import { AcknowledgementsDialog } from "./acknowledgements-dialog";
 
-export const SOURCE_URL = "https://github.com/magnetcut/magnetcut";
+const SOURCE_URL = "https://github.com/magnetcut/magnetcut";
 const OPENCUT_URL = "https://github.com/OpenCut-app/opencut-classic";
 
 export function AboutDialog({

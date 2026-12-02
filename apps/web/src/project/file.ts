@@ -22,14 +22,14 @@ import type { TProject } from "./types";
 export const PROJECT_FILE_EXTENSION = "magnetcut";
 const FORMAT = 1;
 
-export type ProjectFileMedium = Omit<
+type ProjectFileMedium = Omit<
 	MediaAssetData,
 	"size" | "lastModified"
 > & {
 	path: string;
 };
 
-export interface ProjectFile {
+interface ProjectFile {
 	magnetcut: typeof FORMAT;
 	project: SerializedProject;
 	media: ProjectFileMedium[];

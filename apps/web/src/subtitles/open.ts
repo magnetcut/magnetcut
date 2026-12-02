@@ -53,7 +53,7 @@ function cssColor({ color }: { color: string }): {
 }
 
 /** An ASS style as the editor's, and whether it uses what it can't draw. */
-export function mapAssStyle({
+function mapAssStyle({
 	style,
 	playResX,
 	playResY,
@@ -146,7 +146,7 @@ function splitMarkup({ text }: { text: string }): {
 }
 
 /** What was opened, as the editor's captions. */
-export function toCaptions({
+function toCaptions({
 	opened,
 }: {
 	opened: OpenedSubtitles;

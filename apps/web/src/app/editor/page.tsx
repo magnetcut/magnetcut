@@ -29,7 +29,6 @@ import {
 	mergePreviewOverlaySources,
 } from "@/preview/overlays";
 import { usePreviewStore } from "@/preview/preview-store";
-import { getGuidePreviewOverlaySource } from "@/guides";
 import {
 	bookmarkNotesPreviewOverlay,
 	getBookmarkPreviewOverlaySource,
@@ -93,7 +92,6 @@ function EditorLayout() {
 		editor.scenes.getActiveSceneOrNull(),
 	);
 	const currentTime = useEditor((editor) => editor.playback.getCurrentTime());
-	const activeGuide = usePreviewStore((state) => state.activeGuide);
 	const overlays = usePreviewStore((state) => state.overlays);
 	const setOverlayVisibility = usePreviewStore(
 		(state) => state.setOverlayVisibility,
@@ -107,9 +105,6 @@ function EditorLayout() {
 		() =>
 			mergePreviewOverlaySources({
 				sources: [
-					getGuidePreviewOverlaySource({
-						guideId: activeGuide,
-					}),
 					activeScene
 						? getBookmarkPreviewOverlaySource({
 								bookmarks: activeScene.bookmarks,
@@ -122,7 +117,7 @@ function EditorLayout() {
 							},
 				],
 			}),
-		[activeGuide, activeScene, currentTime, showBookmarkNotes],
+		[activeScene, currentTime, showBookmarkNotes],
 	);
 
 	const overlayControls = useMemo(
