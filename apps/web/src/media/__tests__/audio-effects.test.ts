@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { defaultAudioEffectSettings } from "magnetcut-wasm";
+import type { ParamValues } from "@/params";
 import {
+	AUDIO_EFFECT_DEFAULTS,
 	AUDIO_EFFECT_PARAMS,
 	AUDIO_EFFECT_PRESETS,
 	applyAudioEffectPreset,
@@ -128,13 +130,25 @@ describe("a clip's effect settings", () => {
 	test("a preset replaces the effects, and keeps the rest", () => {
 		const [off, voice] = AUDIO_EFFECT_PRESETS;
 		const params = { volume: -6, reverbEnabled: true, reverbMix: 0.8 };
-		const voiced = applyAudioEffectPreset({ params, preset: voice });
-		expect(voiced.volume).toBe(-6);
-		expect(voiced.reverbEnabled).toBeUndefined();
-		expect(voiced.noiseReduction).toBe(0.8);
-		expect(applyAudioEffectPreset({ params: voiced, preset: off })).toEqual({
-			volume: -6,
+		// Merged into the clip's parameters, as a timeline update does.
+		const apply = ({
+			from,
+			preset,
+		}: {
+			from: ParamValues;
+			preset: typeof off;
+		}) => ({
+			...from,
+			...applyAudioEffectPreset({ params: from, preset }),
 		});
+		const voiced = apply({ from: params, preset: voice });
+		expect(voiced.volume).toBe(-6);
+		expect(voiced.reverbEnabled).toBe(false);
+		expect(voiced.reverbMix).toBe(AUDIO_EFFECT_DEFAULTS.reverbMix);
+		expect(voiced.noiseReduction).toBe(0.8);
+		const cleared = apply({ from: voiced, preset: off });
+		expect(cleared.volume).toBe(-6);
+		expect(readAudioEffects({ params: cleared })).toBeNull();
 	});
 });
 
