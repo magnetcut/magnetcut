@@ -34,7 +34,7 @@ import { EXPORT_SAMPLE_RATE } from "@/media/audio-mix";
 import { checkEncoderColour } from "@/media/encoder-colour";
 import { CanvasRenderer } from "./canvas-renderer";
 
-type ExportParams = {
+export type SceneExporterParams = {
 	/** The project's size, which the scene is drawn at. */
 	width: number;
 	height: number;
@@ -166,8 +166,11 @@ export class SoundtrackFeed {
 	}
 }
 
-/** A source's sound, its packets handed over as they're due, ahead of the frames. */
-class PassthroughFeed {
+/**
+ * Sound copied as it is, its packets handed over as they're due, ahead of
+ * the frames: a source's (`AudioPassthrough`), or Fast mode's clips'.
+ */
+export class EncodedPacketFeed {
 	private readonly packets: AsyncGenerator<EncodedPacket, void, unknown>;
 	private readonly source: EncodedAudioPacketSource;
 	private readonly decoderConfig: AudioDecoderConfig;
@@ -175,15 +178,17 @@ class PassthroughFeed {
 	private isDone = false;
 
 	constructor({
-		passthrough,
+		packets,
 		source,
+		decoderConfig,
 	}: {
-		passthrough: AudioPassthrough;
+		packets: AsyncGenerator<EncodedPacket, void, unknown>;
 		source: EncodedAudioPacketSource;
+		decoderConfig: AudioDecoderConfig;
 	}) {
-		this.packets = passthrough.packets();
-		this.decoderConfig = passthrough.decoderConfig;
+		this.packets = packets;
 		this.source = source;
+		this.decoderConfig = decoderConfig;
 	}
 
 	/** Adds packets until the sound is past `time` seconds, or all in. */
@@ -244,7 +249,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		filters,
 		subtitles,
 		tags,
-	}: ExportParams) {
+	}: SceneExporterParams) {
 		super();
 		this.renderer = new CanvasRenderer({
 			width,
@@ -375,9 +380,10 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 
 		const passthrough =
 			audioPassthrough && passthroughSource
-				? new PassthroughFeed({
-						passthrough: audioPassthrough,
+				? new EncodedPacketFeed({
+						packets: audioPassthrough.packets(),
 						source: passthroughSource,
+						decoderConfig: audioPassthrough.decoderConfig,
 					})
 				: null;
 		const soundtrack =
@@ -401,25 +407,29 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			const timeSeconds = mediaTimeToSeconds({ time: timeTicks });
 			await soundtrack?.addUntil({ time: timeSeconds });
 			await passthrough?.addUntil({ time: timeSeconds });
+			// The frame taken (a VideoFrame, made at once) as it's drawn: the
+			// canvas is shared with the preview and the thumbnails.
 			await this.renderer.render({
 				node: rootNode,
 				time: timeTicks,
 				filters: this.filters,
+				capture: () => {
+					if (scaled && scaledContext) {
+						scaledContext.drawImage(
+							composited,
+							source.x,
+							source.y,
+							source.width,
+							source.height,
+							0,
+							0,
+							scaled.width,
+							scaled.height,
+						);
+					}
+					return videoSource.add(timeSeconds, 1 / fpsFloat);
+				},
 			});
-			if (scaled && scaledContext) {
-				scaledContext.drawImage(
-					composited,
-					source.x,
-					source.y,
-					source.width,
-					source.height,
-					0,
-					0,
-					scaled.width,
-					scaled.height,
-				);
-			}
-			await videoSource.add(timeSeconds, 1 / fpsFloat);
 
 			this.emit("progress", i / frameCount);
 		}

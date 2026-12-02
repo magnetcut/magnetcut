@@ -4,8 +4,8 @@ import { frameRateToFloat } from "@/fps/utils";
 import { isHideRegion } from "@/hide/region";
 import { resolveMaskAtTime, upsertMaskKeyframes } from "@/masks/keyframes";
 import type { Mask } from "@/masks/types";
-import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
-import { buildScene } from "@/services/renderer/scene-builder";
+import { createCanvas } from "@/services/renderer/canvas-utils";
+import { createSceneRenderer } from "@/services/renderer/scene-renderer";
 import type { SceneTracks } from "@/timeline";
 import { mediaTime, TICKS_PER_SECOND, type MediaTime } from "@/wasm";
 
@@ -154,7 +154,7 @@ export function openFrames({ editor }: { editor: EditorCore }): {
 	if (!project) {
 		return null;
 	}
-	const { canvasSize, fps, background } = project.settings;
+	const { canvasSize } = project.settings;
 	const scale = Math.min(
 		1,
 		TRACK_SIZE / Math.max(canvasSize.width, canvasSize.height),
@@ -163,22 +163,16 @@ export function openFrames({ editor }: { editor: EditorCore }): {
 		width: Math.max(16, Math.round(canvasSize.width * scale)),
 		height: Math.max(16, Math.round(canvasSize.height * scale)),
 	};
-	const scene = buildScene({
+	const frames = createSceneRenderer({
 		tracks: withoutHideRegions({
 			tracks: editor.scenes.getActiveScene().tracks,
 		}),
 		mediaAssets: editor.media.getAssets(),
 		duration: editor.timeline.getTotalDuration(),
-		canvasSize,
-		background,
+		settings: project.settings,
 	});
-	const renderer = new CanvasRenderer({ ...canvasSize, fps });
-	const full = document.createElement("canvas");
-	full.width = canvasSize.width;
-	full.height = canvasSize.height;
-	const small = document.createElement("canvas");
-	small.width = size.width;
-	small.height = size.height;
+	const full = createCanvas(canvasSize);
+	const small = createCanvas(size);
 	const context = small.getContext("2d", { willReadFrequently: true });
 	if (!context) {
 		return null;
@@ -186,7 +180,7 @@ export function openFrames({ editor }: { editor: EditorCore }): {
 	return {
 		size,
 		render: async ({ time }) => {
-			await renderer.renderToCanvas({ node: scene, time, targetCanvas: full });
+			await frames.drawFrame({ time, target: full });
 			context.drawImage(full, 0, 0, size.width, size.height);
 			const { data } = context.getImageData(0, 0, size.width, size.height);
 			return { rgba: data, ...size };
@@ -220,6 +214,10 @@ export async function trackHideRegion({
 	onProgress?: ({ progress }: { progress: number }) => void;
 	isCancelled?: () => boolean;
 }): Promise<TrackResult | null> {
+	// Its frames would be drawn on the export's canvas, slowing it down.
+	if (editor.project.getExportState().isExporting) {
+		throw new Error("An export is running: track once it has ended.");
+	}
 	const project = editor.project.getActiveOrNull();
 	const tracks = editor.scenes.getActiveScene().tracks;
 	const element = tracks.overlay

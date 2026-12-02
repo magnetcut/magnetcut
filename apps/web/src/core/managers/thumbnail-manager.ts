@@ -6,14 +6,14 @@ import {
 	THUMBNAIL_QUALITY,
 	THUMBNAIL_TYPE,
 } from "@/project/thumbnail";
-import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
-import { buildScene } from "@/services/renderer/scene-builder";
+import { createCanvas } from "@/services/renderer/canvas-utils";
+import { createSceneRenderer } from "@/services/renderer/scene-renderer";
 
 /** After a change, how long the timeline stays still before the open
  * project's thumbnail is taken again. */
-export const THUMBNAIL_QUIET_MS = 2000;
+const THUMBNAIL_QUIET_MS = 2000;
 /** How soon after one thumbnail the next may be taken: each draws a few frames. */
-export const THUMBNAIL_INTERVAL_MS = 30_000;
+const THUMBNAIL_INTERVAL_MS = 30_000;
 
 /** The thumbnail of the open project's timeline: null for an empty one. */
 type Capture = () => Promise<string | null>;
@@ -173,16 +173,13 @@ export class ThumbnailManager {
 		const duration = this.editor.timeline.getTotalDuration();
 		if (!project || duration <= 0) return null;
 
-		const { canvasSize, background, fps } = project.settings;
-		const scene = buildScene({
+		const frames = createSceneRenderer({
 			tracks: this.editor.scenes.getActiveScene().tracks,
 			mediaAssets: this.editor.media.getAssets(),
 			duration,
-			canvasSize,
-			background,
+			settings: project.settings,
 		});
-		const renderer = new CanvasRenderer({ ...canvasSize, fps });
-		const size = getThumbnailSize(canvasSize);
+		const size = getThumbnailSize(project.settings.canvasSize);
 		const target = createCanvas(size);
 		const context = target.getContext("2d", { willReadFrequently: true });
 		if (!context) throw new Error("Failed to get a 2D canvas");
@@ -193,11 +190,7 @@ export class ThumbnailManager {
 		for (const time of getThumbnailTimes({
 			lastFrameTime: this.editor.timeline.getLastFrameTime(),
 		})) {
-			await renderer.renderToCanvas({
-				node: scene,
-				time,
-				targetCanvas: target,
-			});
+			await frames.drawFrame({ time, target });
 			const { data } = context.getImageData(0, 0, size.width, size.height);
 			if (!isNearlyBlack({ pixels: data })) {
 				return target.toDataURL(THUMBNAIL_TYPE, THUMBNAIL_QUALITY);
@@ -209,17 +202,4 @@ export class ThumbnailManager {
 		}
 		return (first ?? target).toDataURL(THUMBNAIL_TYPE, THUMBNAIL_QUALITY);
 	}
-}
-
-function createCanvas({
-	width,
-	height,
-}: {
-	width: number;
-	height: number;
-}): HTMLCanvasElement {
-	const canvas = document.createElement("canvas");
-	canvas.width = width;
-	canvas.height = height;
-	return canvas;
 }

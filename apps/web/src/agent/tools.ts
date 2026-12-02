@@ -23,8 +23,6 @@ import {
 	DEFAULT_WIZARD_ANSWERS,
 	DESTINATIONS,
 	SOUND_CHOICES,
-	type Destination,
-	type SoundChoice,
 } from "@/export/wizard";
 import { frameRateToFloat } from "@/fps/utils";
 import { DiskFile } from "@/media/disk-file";
@@ -43,6 +41,7 @@ import { formatTime, parseTime } from "./time";
 import { editTool, undoTool } from "./edit";
 import { findTool, listenTool } from "./listen";
 import {
+	needNoExport,
 	needProject,
 	revisionOf,
 	ToolError,
@@ -83,16 +82,6 @@ function summaryInput({ editor }: { editor: EditorCore }): SummaryInput {
 		assets: editor.media.getAssets(),
 		tracks,
 	};
-}
-
-/** Refuses while an export runs, the panel's or an agent's: one at a time,
- * and the project it reads stays open until it ends. */
-function needNoExport({ editor }: { editor: EditorCore }): void {
-	if (editor.project.getExportState().isExporting) {
-		throw new ToolError(
-			"An export is running: wait for it to end, or cancel it in the Export panel",
-		);
-	}
 }
 
 /** A number of `args`', none where it isn't given: refused, with what it
@@ -501,6 +490,7 @@ const lookTool: Tool = {
 	},
 	run: async ({ args, context: { editor } }) => {
 		const current = needProject({ editor });
+		needNoExport({ editor });
 		const fps = frameRateToFloat(current.settings.fps);
 		const end = editor.timeline.getTotalDuration();
 		const time = ({ value, fallback }: { value: unknown; fallback: number }) =>
@@ -616,8 +606,7 @@ const exportTool: Tool = {
 		}
 		const answers = {
 			...DEFAULT_WIZARD_ANSWERS,
-			destination: (destination ??
-				DEFAULT_WIZARD_ANSWERS.destination) as Destination,
+			destination: destination ?? DEFAULT_WIZARD_ANSWERS.destination,
 			maxMegabytes: optionalNumber({
 				args,
 				key: "maxMegabytes",
@@ -631,7 +620,7 @@ const exportTool: Tool = {
 				what: `the picture's shorter side, in pixels: ${MIN_SHORT_SIDE} or more`,
 			}),
 			fpsLabel: fps?.label ?? null,
-			sound: (sound ?? DEFAULT_WIZARD_ANSWERS.sound) as SoundChoice,
+			sound: sound ?? DEFAULT_WIZARD_ANSWERS.sound,
 		};
 		// Where it's written: where the agent said, or, in the App Store
 		// edition, where the user picked.
