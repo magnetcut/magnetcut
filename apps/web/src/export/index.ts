@@ -44,14 +44,42 @@ export interface ExportOptions {
 	fastMode?: FastMode;
 }
 
-export interface ExportResult {
-	success: boolean;
-	buffer?: ArrayBuffer;
-	/** Where it was saved, when it went to a file. */
-	path?: string;
-	error?: string;
-	cancelled?: boolean;
-}
+/**
+ * How an export ended: made, into the file picked or in memory; cancelled;
+ * or failed. What one has, the others have as undefined, so each can be
+ * asked of any.
+ */
+export type ExportResult =
+	/** Written to the file picked in the desktop app's save dialog. */
+	| {
+			success: true;
+			path: string;
+			buffer?: undefined;
+			error?: undefined;
+			cancelled?: undefined;
+	  }
+	/** Made in memory, for the browser to download. */
+	| {
+			success: true;
+			buffer: ArrayBuffer;
+			path?: undefined;
+			error?: undefined;
+			cancelled?: undefined;
+	  }
+	| {
+			success: false;
+			cancelled: true;
+			path?: undefined;
+			buffer?: undefined;
+			error?: undefined;
+	  }
+	| {
+			success: false;
+			error: string;
+			path?: undefined;
+			buffer?: undefined;
+			cancelled?: undefined;
+	  };
 
 export interface ExportState {
 	isExporting: boolean;

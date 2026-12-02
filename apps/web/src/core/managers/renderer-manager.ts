@@ -2,47 +2,42 @@ import type { EditorCore } from "@/core";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
 import type { ExportOptions, ExportResult } from "@/export";
 import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
-import { SceneExporter } from "@/services/renderer/scene-exporter";
+import {
+	SceneExporter,
+	type ExportOutput,
+} from "@/services/renderer/scene-exporter";
 import {
 	NativeSceneExporter,
 	findNativeSources,
 	type NativeSources,
 } from "@/services/renderer/native-exporter";
-import type { NativeExportOptions, NativeSourceInfo } from "@/export/native";
 import { canEncodeVideo } from "mediabunny";
-import { openExportFile } from "@/export/disk-target";
+import { openExportFile, type ExportFile } from "@/export/disk-target";
 import { DiskFile } from "@/media/disk-file";
-import {
-	buildFilterPasses,
-	hasFilters,
-	type FilterPasses,
-} from "@/export/filters";
-import {
-	canHoldSubtitleTracks,
-	getPictureTracks,
-	getSubtitleFiles,
-} from "@/export/subtitles";
+import type { MediaAsset } from "@/media/types";
+import { getPictureTracks, getSubtitleFiles } from "@/export/subtitles";
 import { getSubtitleLines, getSubtitleTracks } from "@/subtitles/track";
+import type { SceneTracks } from "@/timeline";
 import { buildScene } from "@/services/renderer/scene-builder";
-import { EXPORT_SAMPLE_RATE, mixTimelineAudio } from "@/media/audio-mix";
-import {
-	VIDEO_CODEC_NAMES,
-	fitExportSize,
-	getVideoBitrate,
-	isCropped,
-	isNativeOnlyCodec,
-	type ExportCrop,
-} from "@/export/settings";
+import { createCanvas } from "@/services/renderer/canvas-utils";
+import { createSceneRenderer } from "@/services/renderer/scene-renderer";
+import { mixTimelineAudio } from "@/media/audio-mix";
+import { isNativeOnlyCodec, type ExportCrop } from "@/export/settings";
 import { findFrameBars, mergeBlackBars } from "@/export/black-bars";
 import {
 	openAudioPassthrough,
 	type AudioPassthrough,
 } from "@/export/passthrough";
+import {
+	NOT_IN_THE_DESKTOP_APP,
+	planExport,
+	webViewRefusal,
+	type NativeExportPlan,
+	type WebExportPlan,
+} from "@/export/plan";
 import { exportFast } from "@/export/fast/exporter";
 import { formatTimecode } from "magnetcut-wasm";
-import { TICKS_PER_SECOND } from "@/wasm";
 import type { FileTags } from "@/project/file-tags";
-import { frameRateToFloat } from "@/fps/utils";
 import { downloadBlob } from "@/utils/browser";
 
 // Frames looked at for black bars, spread across the timeline.
@@ -51,6 +46,44 @@ const BLACK_BAR_SAMPLES = 12;
 type SnapshotResult =
 	| { success: true; blob: Blob; filename: string }
 	| { success: false; error: string };
+
+/** The file picked in the desktop app's save dialog, opened to write an
+ * export made in the web view into. */
+interface ExportTarget {
+	path: string;
+	file: ExportFile;
+}
+
+async function openExportTarget({
+	path,
+}: {
+	path?: string;
+}): Promise<ExportTarget | undefined> {
+	return path ? { path, file: await openExportFile({ path }) } : undefined;
+}
+
+/**
+ * An export made in the web view, finished: its file put in place of the
+ * one picked, any details still to write written in (`ExportFile.commit`);
+ * or, without one, made in memory.
+ */
+async function finishOutput({
+	output,
+	target,
+	tags,
+}: {
+	output: ExportOutput;
+	target?: ExportTarget;
+	tags?: FileTags;
+}): Promise<ExportResult> {
+	if (target) {
+		await target.file.commit({ tags });
+		return { success: true, path: target.path };
+	}
+	return "buffer" in output
+		? { success: true, buffer: output.buffer }
+		: { success: false, error: "Export failed to produce buffer" };
+}
 
 export class RendererManager {
 	private renderTree: RootNode | null = null;
@@ -188,13 +221,7 @@ export class RendererManager {
 	}): Promise<ExportResult> {
 		const {
 			format,
-			videoCodec,
-			quality,
-			shortSide,
-			crop,
-			fps,
 			audio,
-			filters,
 			subtitles = "picture",
 			path,
 			fastMode = "off",
@@ -221,11 +248,8 @@ export class RendererManager {
 				onCancel,
 			});
 		}
-		const filterPasses =
-			filters && hasFilters({ filters })
-				? buildFilterPasses({ filters })
-				: undefined;
-		// Closed by the exporter, or here if it never gets to run.
+		// The source's sound to copy, closed in the end whichever way the
+		// export goes (the web view's exporter closes it as it finishes).
 		let passthrough: AudioPassthrough | null = null;
 
 		try {
@@ -237,39 +261,14 @@ export class RendererManager {
 				return { success: false, error: "Project is empty" };
 			}
 
-			const exportFps = fps ?? activeProject.settings.fps;
-			const canvasSize = activeProject.settings.canvasSize;
-
-			const hasCrop = isCropped({ crop });
-			const outputSize = fitExportSize({
-				canvas: canvasSize,
-				shortSide,
-				crop: hasCrop ? crop : undefined,
-			});
-			const isScaled =
-				hasCrop ||
-				outputSize.width !== canvasSize.width ||
-				outputSize.height !== canvasSize.height;
-
-			// The source's sound copied, if asked for and it can be.
+			const {
+				canvasSize,
+				fps: projectFps,
+				background,
+			} = activeProject.settings;
 			passthrough = audio?.passthrough
 				? await openAudioPassthrough({ tracks, mediaAssets, duration, format })
 				: null;
-			const audioBitrate = passthrough
-				? passthrough.bitrate
-				: audio
-					? audio.kbps * 1000
-					: 0;
-			const videoBitrate = getVideoBitrate({
-				quality,
-				codec: videoCodec,
-				...outputSize,
-				fps: frameRateToFloat(exportFps),
-				duration: duration / TICKS_PER_SECOND,
-				audioBitrate,
-			});
-
-			const subtitleFiles = getSubtitleFiles({ tracks, subtitles });
 			const subtitleTracks =
 				subtitles === "picture"
 					? []
@@ -281,166 +280,87 @@ export class RendererManager {
 				mediaAssets,
 				duration,
 				canvasSize,
-				background: activeProject.settings.background,
+				background,
 			});
-			// The desktop app's own export, where it can make this one: it
-			// copies sound from a file on disk.
-			const copiedFile = passthrough?.file;
-			const native: NativeSources = !path
-				? { reason: "it's only in the desktop app" }
-				: copiedFile && !(copiedFile instanceof DiskFile)
-					? { reason: "the sound to copy isn't read from the disk" }
-					: await findNativeSources({
-							rootNode: scene,
-							format,
-							videoCodec,
-							audioCodec: passthrough?.codec ?? audio?.codec ?? null,
-							copiesSound: !!passthrough,
-							copiesFromNativeFormat: passthrough?.isNativeCopy,
-							hasSubtitleTracks: subtitleTracks.length > 0,
-						});
-			if (path && "sources" in native) {
-				const audioCopy =
-					passthrough && copiedFile instanceof DiskFile
-						? { path: copiedFile.path, end: passthrough.end }
-						: undefined;
+			const plan = planExport({
+				options,
+				canvasSize,
+				projectFps,
+				duration,
+				passthrough,
+				native: await this.askNativeExport({
+					scene,
+					options,
+					passthrough,
+					hasSubtitleTracks: subtitleTracks.length > 0,
+				}),
+				subtitleFiles: getSubtitleFiles({ tracks, subtitles }),
+				subtitleTracks,
+				tags,
+			});
+			if (plan.route === "native") {
+				// The desktop app reads the sound to copy from its file itself.
 				passthrough?.close();
-				passthrough = null;
 				return await this.exportNatively({
 					scene,
-					sources: native.sources,
-					filters: filterPasses,
-					path,
-					loudness: audio?.loudness ?? null,
-					options: {
-						path,
-						format,
-						width: canvasSize.width,
-						height: canvasSize.height,
-						crop: hasCrop ? crop : undefined,
-						outputWidth: outputSize.width,
-						outputHeight: outputSize.height,
-						fps: exportFps,
-						videoCodec,
-						videoBitrate,
-						videoQuality:
-							quality.mode === "constant" ? quality.quality / 100 : undefined,
-						audio:
-							audio && !audioCopy
-								? {
-										channels: audio.channels,
-										sampleRate: EXPORT_SAMPLE_RATE,
-										bitrate: audio.kbps * 1000,
-									}
-								: null,
-						audioCopy,
-						subtitles: subtitleTracks,
-						tags,
-					},
+					plan,
 					onProgress,
 					onCancel,
 				});
 			}
-			const reason =
-				"reason" in native ? native.reason : "it's only in the desktop app";
-			if (subtitleFiles.length > 0 && !canHoldSubtitleTracks({ format })) {
-				passthrough?.close();
-				return {
-					success: false,
-					error: `Only the Mac's own export puts subtitle tracks in a QuickTime file, and it can't make this film: ${reason}. Choose MP4, MKV or WebM, or put the subtitles in the picture.`,
-				};
-			}
-			if (isNativeOnlyCodec(videoCodec)) {
-				passthrough?.close();
-				return {
-					success: false,
-					error: `${VIDEO_CODEC_NAMES[videoCodec]} is made only by the app's own export, which can't make this film: ${reason}.`,
-				};
-			}
-			// AV1 on a Mac, or HEVC where the web view has no encoder for it:
-			// only the native export may encode them.
-			const canEncode = await canEncodeVideo(videoCodec, outputSize).catch(
-				() => false,
-			);
-			if (!canEncode) {
-				passthrough?.close();
-				return {
-					success: false,
-					error: `${VIDEO_CODEC_NAMES[videoCodec]} can't be encoded here, and the app's own export can't make this film: ${reason}.`,
-				};
-			}
-
-			const exporter = new SceneExporter({
-				width: canvasSize.width,
-				height: canvasSize.height,
-				outputSize: isScaled ? outputSize : undefined,
-				crop: hasCrop ? crop : undefined,
-				fps: exportFps,
-				format,
-				videoCodec,
-				videoBitrate,
-				// A file size is kept to only at a constant bitrate.
-				bitrateMode: quality.mode === "size" ? "constant" : undefined,
-				// Mixed as the frames go, a window ahead.
-				audio:
-					audio && !passthrough
-						? (mixTimelineAudio({
-								tracks,
-								mediaAssets,
-								duration,
-								loudness: audio.loudness,
-							}) ?? undefined)
-						: undefined,
-				audioSettings: audio ?? undefined,
-				audioPassthrough: passthrough ?? undefined,
-				file: path ? await openExportFile({ path }) : undefined,
-				filters: filterPasses,
-				subtitles: subtitleFiles,
-				tags: muxedTags,
+			return await this.exportInWebView({
+				scene,
+				plan,
+				options,
+				timeline: { tracks, mediaAssets, duration },
+				passthrough,
+				muxedTags,
+				committedTags,
+				onProgress,
+				onCancel,
 			});
-
-			exporter.on("progress", (progress) => {
-				onProgress?.({ progress });
-			});
-
-			let cancelled = false;
-			const checkCancel = () => {
-				if (onCancel?.()) {
-					cancelled = true;
-					exporter.cancel();
-				}
-			};
-
-			const cancelInterval = setInterval(checkCancel, 100);
-
-			try {
-				const output = await exporter.export({ rootNode: scene });
-				clearInterval(cancelInterval);
-
-				if (cancelled) {
-					// Finished as it was cancelled: the file picked stays as it was.
-					if (output && "file" in output) await output.file.discard();
-					return { success: false, cancelled: true };
-				}
-
-				if (!output) {
-					return { success: false, error: "Export failed to produce buffer" };
-				}
-
-				if ("buffer" in output) return { success: true, buffer: output.buffer };
-				await output.file.commit({ tags: committedTags });
-				return { success: true, path };
-			} finally {
-				clearInterval(cancelInterval);
-			}
 		} catch (error) {
-			passthrough?.close();
 			console.error("Export failed:", error);
 			return {
 				success: false,
 				error: error instanceof Error ? error.message : "Unknown export error",
 			};
+		} finally {
+			passthrough?.close();
 		}
+	}
+
+	/**
+	 * What the desktop app's own export makes of the scene, or why it can't:
+	 * it writes only to a file picked in its save dialog, and copies sound
+	 * only from a file on disk.
+	 */
+	private async askNativeExport({
+		scene,
+		options,
+		passthrough,
+		hasSubtitleTracks,
+	}: {
+		scene: RootNode;
+		options: ExportOptions;
+		passthrough: AudioPassthrough | null;
+		hasSubtitleTracks: boolean;
+	}): Promise<NativeSources> {
+		const { path, format, videoCodec, audio } = options;
+		if (!path) return { reason: NOT_IN_THE_DESKTOP_APP };
+		const copiedFile = passthrough?.file;
+		if (copiedFile && !(copiedFile instanceof DiskFile)) {
+			return { reason: "the sound to copy isn't read from the disk" };
+		}
+		return await findNativeSources({
+			rootNode: scene,
+			format,
+			videoCodec,
+			audioCodec: passthrough?.codec ?? audio?.codec ?? null,
+			copiesSound: !!passthrough,
+			copiesFromNativeFormat: passthrough?.isNativeCopy,
+			hasSubtitleTracks,
+		});
 	}
 
 	/** A Fast mode export: the main track's clips copied (`export/fast`). */
@@ -466,21 +386,22 @@ export class RendererManager {
 		onCancel?: () => boolean;
 	}): Promise<ExportResult> {
 		try {
+			const tracks = this.editor.scenes.getActiveScene().tracks;
+			const mediaAssets = this.editor.media.getAssets();
+			const target = await openExportTarget({ path });
 			const output = await exportFast({
-				tracks: this.editor.scenes.getActiveScene().tracks,
-				mediaAssets: this.editor.media.getAssets(),
+				tracks,
+				mediaAssets,
 				mode,
 				format,
 				audio,
-				file: path ? await openExportFile({ path }) : undefined,
+				file: target?.file,
 				tags: muxedTags,
 				onProgress: (progress) => onProgress?.({ progress }),
 				isCancelled: () => !!onCancel?.(),
 			});
 			if (!output) return { success: false, cancelled: true };
-			if ("buffer" in output) return { success: true, buffer: output.buffer };
-			await output.file.commit({ tags: committedTags });
-			return { success: true, path };
+			return await finishOutput({ output, target, tags: committedTags });
 		} catch (error) {
 			console.error("Fast export failed:", error);
 			return {
@@ -493,24 +414,16 @@ export class RendererManager {
 	/** An export made by the desktop app, natively (`NativeSceneExporter`). */
 	private async exportNatively({
 		scene,
-		sources,
-		filters,
-		path,
-		loudness,
-		options,
+		plan,
 		onProgress,
 		onCancel,
 	}: {
 		scene: RootNode;
-		sources: Map<string, NativeSourceInfo>;
-		filters?: FilterPasses;
-		path: string;
-		/** The mix's loudness target, in LUFS; none leaves it. */
-		loudness: number | null;
-		options: NativeExportOptions;
+		plan: NativeExportPlan;
 		onProgress?: ({ progress }: { progress: number }) => void;
 		onCancel?: () => boolean;
 	}): Promise<ExportResult> {
+		const { options, sources, filters, loudness } = plan;
 		const tracks = this.editor.scenes.getActiveScene().tracks;
 		const mediaAssets = this.editor.media.getAssets();
 		const duration = this.editor.timeline.getTotalDuration();
@@ -544,7 +457,107 @@ export class RendererManager {
 			if (cancelled || !isMade) {
 				return { success: false, cancelled: true };
 			}
-			return { success: true, path };
+			return { success: true, path: options.path };
+		} finally {
+			clearInterval(cancelInterval);
+		}
+	}
+
+	/** An export made by the web view (`SceneExporter`), unless it can't make
+	 * it (`webViewRefusal`). */
+	private async exportInWebView({
+		scene,
+		plan,
+		options,
+		timeline,
+		passthrough,
+		muxedTags,
+		committedTags,
+		onProgress,
+		onCancel,
+	}: {
+		scene: RootNode;
+		plan: WebExportPlan;
+		options: ExportOptions;
+		/** As the export started: what's mixed. */
+		timeline: {
+			tracks: SceneTracks;
+			mediaAssets: MediaAsset[];
+			duration: number;
+		};
+		/** The source's sound to copy: the exporter closes it as it finishes. */
+		passthrough: AudioPassthrough | null;
+		/** The details the muxer writes, and those written as it's put in
+		 * place (`exportProject`). */
+		muxedTags?: FileTags;
+		committedTags?: FileTags;
+		onProgress?: ({ progress }: { progress: number }) => void;
+		onCancel?: () => boolean;
+	}): Promise<ExportResult> {
+		const { format, audio, path } = options;
+		const { videoCodec } = plan;
+		// None for ProRes, which only the native export makes.
+		const encoder = isNativeOnlyCodec(videoCodec) ? null : videoCodec;
+		const canEncode =
+			!!encoder &&
+			(await canEncodeVideo(encoder, plan.size).catch(() => false));
+		const refusal = webViewRefusal({
+			format,
+			videoCodec,
+			hasSubtitleFiles: !!plan.settings.subtitles?.length,
+			canEncode,
+			reason: plan.reason,
+		});
+		if (refusal !== null) {
+			return { success: false, error: refusal };
+		}
+
+		// Mixed as the frames go, a window ahead.
+		const mix =
+			audio && !passthrough
+				? (mixTimelineAudio({ ...timeline, loudness: audio.loudness }) ??
+					undefined)
+				: undefined;
+		const target = await openExportTarget({ path });
+		const exporter = new SceneExporter({
+			...plan.settings,
+			// Refused above where there's none.
+			videoCodec: encoder!,
+			audio: mix,
+			audioPassthrough: passthrough ?? undefined,
+			file: target?.file,
+			tags: muxedTags,
+		});
+
+		exporter.on("progress", (progress) => {
+			onProgress?.({ progress });
+		});
+
+		let cancelled = false;
+		const checkCancel = () => {
+			if (onCancel?.()) {
+				cancelled = true;
+				exporter.cancel();
+			}
+		};
+
+		const cancelInterval = setInterval(checkCancel, 100);
+
+		try {
+			const output = await exporter.export({ rootNode: scene });
+			clearInterval(cancelInterval);
+
+			if (cancelled) {
+				// Finished as it was cancelled: the file picked stays as it was.
+				if (output && "file" in output) await output.file.discard();
+				return { success: false, cancelled: true };
+			}
+
+			if (!output) {
+				return { success: false, error: "Export failed to produce buffer" };
+			}
+
+			return await finishOutput({ output, target, tags: committedTags });
 		} finally {
 			clearInterval(cancelInterval);
 		}
@@ -559,18 +572,14 @@ export class RendererManager {
 		const duration = this.editor.timeline.getTotalDuration();
 		if (!activeProject || duration === 0) return null;
 
-		const { canvasSize, fps, background } = activeProject.settings;
-		const scene = buildScene({
+		const { canvasSize } = activeProject.settings;
+		const frames = createSceneRenderer({
 			tracks: this.editor.scenes.getActiveScene().tracks,
 			mediaAssets: this.editor.media.getAssets(),
 			duration,
-			canvasSize,
-			background,
+			settings: activeProject.settings,
 		});
-		const renderer = new CanvasRenderer({ ...canvasSize, fps });
-		const target = document.createElement("canvas");
-		target.width = canvasSize.width;
-		target.height = canvasSize.height;
+		const target = createCanvas(canvasSize);
 		const context = target.getContext("2d", { willReadFrequently: true });
 		if (!context) return null;
 
@@ -578,7 +587,7 @@ export class RendererManager {
 		const bars = [];
 		for (let i = 0; i < BLACK_BAR_SAMPLES; i++) {
 			const time = Math.floor(((i + 0.5) / BLACK_BAR_SAMPLES) * duration);
-			await renderer.renderToCanvas({ node: scene, time, targetCanvas: target });
+			await frames.drawFrame({ time, target });
 			const frame = context.getImageData(0, 0, target.width, target.height);
 			bars.push(findFrameBars({ frame }));
 		}

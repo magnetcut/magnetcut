@@ -30,6 +30,7 @@ import type { MediaAsset } from "@/media/types";
 import type { SceneTracks } from "@/timeline";
 import {
 	createSoundtrackSource,
+	EncodedPacketFeed,
 	FILE_CHUNK_SIZE,
 	SoundtrackFeed,
 	type ExportOutput,
@@ -524,45 +525,357 @@ async function* copySound({
 	}
 }
 
-/** The copied sound, handed over ahead of the frames. */
-class CopiedSoundFeed {
-	private readonly packets: AsyncGenerator<EncodedPacket, void, unknown>;
-	private readonly source: EncodedAudioPacketSource;
-	private readonly decoderConfig: AudioDecoderConfig;
-	private time = 0;
-	private isDone = false;
+interface SoundFeed {
+	addUntil: (args: { time: number }) => Promise<void>;
+}
 
-	constructor({
-		packets,
-		source,
-		decoderConfig,
-	}: {
-		packets: AsyncGenerator<EncodedPacket, void, unknown>;
-		source: EncodedAudioPacketSource;
-		decoderConfig: AudioDecoderConfig;
-	}) {
-		this.packets = packets;
-		this.source = source;
-		this.decoderConfig = decoderConfig;
-	}
+/** A clip placed in the export, and the cut that copies it. */
+type CutClip = PlacedClip & {
+	source: FastSource;
+	cut: ClipCut<EncodedPacket>;
+};
 
-	async addUntil({ time }: { time: number }) {
-		while (!this.isDone && this.time <= time) {
-			const next = await this.packets.next();
-			if (next.done) {
-				this.isDone = true;
-				this.source.close();
-				return;
-			}
-			const packet = next.value;
-			await this.source.add(packet, { decoderConfig: this.decoderConfig });
-			this.time = packet.timestamp + packet.duration;
+/** A packet's data with its parameter sets' ids changed to the joined
+ * ones' (`AvcParameterSets`). */
+type Rewrite = (data: Uint8Array) => Uint8Array;
+
+/** The clips' files, opened: if there are none, or they can't be, the file
+ * picked is discarded. */
+async function openClipSources({
+	clips,
+	file,
+}: {
+	clips: FastClip[];
+	file?: ExportFile;
+}): Promise<Map<string, FastSource>> {
+	try {
+		if (clips.length === 0) {
+			throw new Error(
+				"Fast mode copies the video clips on the main track, and it has none.",
+			);
 		}
+		return await openSources({ clips });
+	} catch (error) {
+		// Nothing's written yet: the file picked isn't left there empty.
+		await file?.discard();
+		throw error;
 	}
 }
 
-interface SoundFeed {
-	addUntil: (args: { time: number }) => Promise<void>;
+/** Smart Cut's encoder, for the frames before and after a key frame: none
+ * for No re-encoding, or where it can't re-encode this video. */
+async function openSmartCutEncoder({
+	mode,
+	codec,
+	ordered,
+}: {
+	mode: "copy" | "smart";
+	codec: VideoCodec;
+	ordered: FastSource[];
+}): Promise<PieceEncoder | null> {
+	if (
+		mode !== "smart" ||
+		(codec !== "avc" && codec !== "vp9") ||
+		(await findSmartCutProblem({ sources: ordered }))
+	) {
+		return null;
+	}
+	const [first] = ordered;
+	const stats = await first.video.computePacketStats(200);
+	return await openPieceEncoder({
+		codec,
+		sourceCodec: first.videoConfig.codec,
+		width: first.video.codedWidth,
+		height: first.video.codedHeight,
+		sourceBitrate: stats.averageBitrate,
+		frameRate: stats.averagePacketRate || 30,
+	});
+}
+
+/** Each clip's cut, placed one after another; those with no frames to copy
+ * left out. And how long they are together, in seconds. */
+async function placeCuts({
+	clips,
+	sources,
+	smart,
+}: {
+	clips: FastClip[];
+	sources: Map<string, FastSource>;
+	smart: boolean;
+}): Promise<{ placed: CutClip[]; total: number }> {
+	const placed: CutClip[] = [];
+	let outTime = 0;
+	for (const clip of clips) {
+		const source = sources.get(clip.asset.id)!;
+		const cut = await planClipCut({
+			lookup: source.lookup,
+			from: clip.from,
+			to: clip.to,
+			smart,
+		});
+		if (!cut) continue;
+		placed.push({
+			clip,
+			source,
+			cut,
+			start: cut.start,
+			end: cut.end,
+			outStart: outTime,
+		});
+		outTime += cut.end - cut.start;
+	}
+	if (placed.length === 0) throw new Error("The clips have no frames to copy.");
+	return { placed, total: outTime };
+}
+
+/**
+ * The video track's decoder config, and how the packets copied and encoded
+ * are rewritten for it: in H.264, every source's parameter sets and the
+ * encoder's in one avcC; other codecs' as they are.
+ */
+async function joinParameterSets({
+	codec,
+	ordered,
+	placed,
+	encoder,
+}: {
+	codec: VideoCodec;
+	ordered: FastSource[];
+	placed: CutClip[];
+	encoder: PieceEncoder | null;
+}): Promise<{
+	decoderConfig: VideoDecoderConfig;
+	/** Each source's, for its packets copied. */
+	rewrites: Map<FastSource, Rewrite>;
+	rewriteEncoded: (piece: EncodedPiecePacket) => EncodedPacket;
+}> {
+	const [first] = ordered;
+	let decoderConfig: VideoDecoderConfig = first.videoConfig;
+	const rewrites = new Map<FastSource, Rewrite>();
+	// The encoder's, one for each description it makes, by its bytes.
+	const encodedRewrites = new Map<string, Rewrite>();
+	if (codec === "avc" && first.videoConfig.description) {
+		const parse = (description: AllowSharedBufferSource) =>
+			parseAvcConfig({ data: toBytes({ source: description }) });
+		const sets = new AvcParameterSets({
+			primary: parse(first.videoConfig.description),
+		});
+		for (const source of ordered) {
+			if (source.videoConfig.description) {
+				rewrites.set(
+					source,
+					sets.add({ config: parse(source.videoConfig.description) }).rewrite,
+				);
+			}
+		}
+		if (encoder) {
+			// What the encoder's parameter sets will be is known only from a
+			// frame of each source: they follow the frames' colour space.
+			const surveyed = new Set<FastSource>();
+			for (const { source, cut } of placed) {
+				const at = cut.headEnd !== null ? cut.start : cut.tailStart;
+				if (at === null || surveyed.has(source)) continue;
+				surveyed.add(source);
+				const description = await encoder.survey({
+					track: source.video,
+					at,
+					colour: source.colour,
+				});
+				const key = description && describeKey({ description });
+				if (key && !encodedRewrites.has(key)) {
+					encodedRewrites.set(
+						key,
+						sets.add({ config: parse(description) }).rewrite,
+					);
+				}
+			}
+		}
+		decoderConfig = { ...first.videoConfig, description: sets.description };
+	}
+	const rewriteEncoded = ({ packet, description }: EncodedPiecePacket) => {
+		if (codec !== "avc") return packet;
+		const rewrite =
+			description && encodedRewrites.get(describeKey({ description }));
+		if (!rewrite) throw new Error("The encoder changed its settings part way");
+		return packet.clone({ data: rewrite(packet.data) });
+	};
+	return { decoderConfig, rewrites, rewriteEncoded };
+}
+
+/** The file being made, with its video track: in the files' time base,
+ * where they share one and the container keeps it. */
+async function createFastOutput({
+	format,
+	file,
+	tags,
+	codec,
+	ordered,
+}: {
+	format: ExportFormat;
+	file?: ExportFile;
+	tags?: FileTags;
+	codec: VideoCodec;
+	ordered: FastSource[];
+}): Promise<{
+	output: Output;
+	target: StreamTarget | BufferTarget;
+	videoSource: EncodedVideoPacketSource;
+}> {
+	const [first] = ordered;
+	const writingApp = await getWritingApp();
+	const target = file
+		? new StreamTarget(file.writable, {
+				chunked: true,
+				chunkSize: FILE_CHUNK_SIZE,
+			})
+		: new BufferTarget();
+	const output = new Output({
+		format: createOutputFormat({ format, isStreamed: !!file, writingApp }),
+		target,
+	});
+	output.setMetadataTags(getOutputTags({ format, writingApp, tags }));
+	const videoSource = new EncodedVideoPacketSource(codec);
+	const sameTimescale = ordered.every(
+		(source) => source.video.timeResolution === first.video.timeResolution,
+	);
+	output.addVideoTrack(videoSource, {
+		rotation: first.video.rotation,
+		// The files' time base, in MP4's timescale; Matroska rounds to it.
+		frameRate:
+			(format === "mp4" || format === "mov") && sameTimescale
+				? first.video.timeResolution
+				: undefined,
+	});
+	return { output, target, videoSource };
+}
+
+/**
+ * The file's sound track: the clips' sound copied where it can be (`first`'s
+ * codec and settings), otherwise the timeline's mixed and encoded; none
+ * without sound. The mix, if it's mixed, is stopped in the end.
+ */
+async function addFastSound({
+	output,
+	audio,
+	first,
+	placed,
+	sources,
+	tracks,
+	mediaAssets,
+	format,
+	total,
+}: {
+	output: Output;
+	audio: ExportAudioSettings | null;
+	first: FastSource;
+	placed: CutClip[];
+	sources: Map<string, FastSource>;
+	tracks: SceneTracks;
+	mediaAssets: MediaAsset[];
+	format: ExportFormat;
+	/** The export's length, in seconds. */
+	total: number;
+}): Promise<{
+	feed: SoundFeed | null;
+	soundtrack: AsyncGenerator<AudioBuffer, void, undefined> | null;
+}> {
+	const copied =
+		audio?.passthrough && canCopySound({ placed, sources, tracks, format });
+	if (copied && first.audio?.codec && first.audioConfig) {
+		const audioSource = new EncodedAudioPacketSource(first.audio.codec);
+		output.addAudioTrack(audioSource);
+		return {
+			feed: new EncodedPacketFeed({
+				packets: copySound({ placed }),
+				source: audioSource,
+				decoderConfig: first.audioConfig,
+			}),
+			soundtrack: null,
+		};
+	}
+	if (!audio) return { feed: null, soundtrack: null };
+	const soundtrack = mixTimelineAudio({
+		tracks: buildFastSoundTracks({ tracks, placed }),
+		mediaAssets,
+		duration: Math.round(total * TICKS_PER_SECOND),
+		loudness: audio.loudness,
+	});
+	if (!soundtrack) return { feed: null, soundtrack: null };
+	const audioSource = await createSoundtrackSource({
+		format,
+		audioSettings: audio,
+	});
+	output.addAudioTrack(audioSource);
+	return {
+		feed: new SoundtrackFeed({
+			windows: soundtrack,
+			source: audioSource,
+			isMono: audio.channels === 1,
+		}),
+		soundtrack,
+	};
+}
+
+/**
+ * Each clip's packets, copied into the file in order, with Smart Cut's
+ * frames before and after them, encoded: false if it was cancelled part way.
+ */
+async function writeClips({
+	placed,
+	encoder,
+	rewrites,
+	rewriteEncoded,
+	addVideo,
+	isCancelled,
+}: {
+	placed: CutClip[];
+	encoder: PieceEncoder | null;
+	rewrites: Map<FastSource, Rewrite>;
+	rewriteEncoded: (piece: EncodedPiecePacket) => EncodedPacket;
+	addVideo: ({ packet }: { packet: EncodedPacket }) => Promise<void>;
+	isCancelled: () => boolean;
+}): Promise<boolean> {
+	for (const { source, cut, outStart } of placed) {
+		const offset = outStart - cut.start;
+		const encodePiece = async ({ from, to }: { from: number; to: number }) => {
+			if (!encoder) throw new Error("Smart Cut has no encoder");
+			const encoded = await encoder.encode({
+				track: source.video,
+				from,
+				to,
+				offset,
+				colour: source.colour,
+			});
+			for (const piece of encoded)
+				await addVideo({ packet: rewriteEncoded(piece) });
+		};
+		if (cut.headEnd !== null)
+			await encodePiece({ from: cut.start, to: cut.headEnd });
+		if (isCancelled()) return false;
+		if (cut.copyFrom) {
+			const rewrite = rewrites.get(source) ?? ((data: Uint8Array) => data);
+			for await (const packet of source.videoSink.packets(cut.copyFrom)) {
+				const step = getCopyStep({
+					packet,
+					copyFrom: cut.copyFrom,
+					until: cut.copyUntil,
+				});
+				if (step === "stop") break;
+				if (step === "skip") continue;
+				await addVideo({
+					packet: packet.clone({
+						data: rewrite(packet.data),
+						timestamp: Math.max(0, packet.timestamp + offset),
+					}),
+				});
+				if (isCancelled()) return false;
+			}
+		}
+		if (cut.tailStart !== null)
+			await encodePiece({ from: cut.tailStart, to: cut.copyUntil });
+		if (isCancelled()) return false;
+	}
+	return true;
 }
 
 /**
@@ -595,73 +908,23 @@ export async function exportFast({
 	isCancelled: () => boolean;
 }): Promise<ExportOutput | null> {
 	const clips = collectFastClips({ tracks, mediaAssets });
-	let sources: Map<string, FastSource>;
-	try {
-		if (clips.length === 0) {
-			throw new Error(
-				"Fast mode copies the video clips on the main track, and it has none.",
-			);
-		}
-		sources = await openSources({ clips });
-	} catch (error) {
-		// Nothing's written yet: the file picked isn't left there empty.
-		await file?.discard();
-		throw error;
-	}
+	const sources = await openClipSources({ clips, file });
 	let encoder: PieceEncoder | null = null;
 	let soundtrack: AsyncGenerator<AudioBuffer, void, undefined> | null = null;
 	try {
 		const ordered = [
 			...new Set(clips.map((clip) => sources.get(clip.asset.id)!)),
 		];
-		const first = ordered[0];
 		const problem = findJoinProblem({ sources: ordered, format });
 		if (problem) throw new Error(problem);
-		const codec = first.video.codec!;
+		const codec = ordered[0].video.codec!;
 
-		if (
-			mode === "smart" &&
-			(codec === "avc" || codec === "vp9") &&
-			!(await findSmartCutProblem({ sources: ordered }))
-		) {
-			const stats = await first.video.computePacketStats(200);
-			encoder = await openPieceEncoder({
-				codec,
-				sourceCodec: first.videoConfig.codec,
-				width: first.video.codedWidth,
-				height: first.video.codedHeight,
-				sourceBitrate: stats.averageBitrate,
-				frameRate: stats.averagePacketRate || 30,
-			});
-		}
-		const smart = !!encoder;
-
-		const placed: Array<
-			PlacedClip & { source: FastSource; cut: ClipCut<EncodedPacket> }
-		> = [];
-		let outTime = 0;
-		for (const clip of clips) {
-			const source = sources.get(clip.asset.id)!;
-			const cut = await planClipCut({
-				lookup: source.lookup,
-				from: clip.from,
-				to: clip.to,
-				smart,
-			});
-			if (!cut) continue;
-			placed.push({
-				clip,
-				source,
-				cut,
-				start: cut.start,
-				end: cut.end,
-				outStart: outTime,
-			});
-			outTime += cut.end - cut.start;
-		}
-		if (placed.length === 0)
-			throw new Error("The clips have no frames to copy.");
-		const total = outTime;
+		encoder = await openSmartCutEncoder({ mode, codec, ordered });
+		const { placed, total } = await placeCuts({
+			clips,
+			sources,
+			smart: !!encoder,
+		});
 		// Every cut on a key frame: nothing to re-encode after all.
 		if (
 			!placed.some(({ cut }) => cut.headEnd !== null || cut.tailStart !== null)
@@ -669,181 +932,54 @@ export async function exportFast({
 			encoder?.close();
 			encoder = null;
 		}
+		const joined = await joinParameterSets({ codec, ordered, placed, encoder });
 
-		// H.264's parameter sets: every source's, and the encoder's, in one avcC.
-		let decoderConfig: VideoDecoderConfig = first.videoConfig;
-		const rewrites = new Map<FastSource, (data: Uint8Array) => Uint8Array>();
-		// The encoder's, one for each description it makes, by its bytes.
-		const encodedRewrites = new Map<string, (data: Uint8Array) => Uint8Array>();
-		if (codec === "avc" && first.videoConfig.description) {
-			const parse = (description: AllowSharedBufferSource) =>
-				parseAvcConfig({ data: toBytes({ source: description }) });
-			const sets = new AvcParameterSets({
-				primary: parse(first.videoConfig.description),
-			});
-			for (const source of ordered) {
-				if (source.videoConfig.description) {
-					rewrites.set(
-						source,
-						sets.add({ config: parse(source.videoConfig.description) }).rewrite,
-					);
-				}
-			}
-			if (encoder) {
-				// What the encoder's parameter sets will be is known only from a
-				// frame of each source: they follow the frames' colour space.
-				const surveyed = new Set<FastSource>();
-				for (const { source, cut } of placed) {
-					const at = cut.headEnd !== null ? cut.start : cut.tailStart;
-					if (at === null || surveyed.has(source)) continue;
-					surveyed.add(source);
-					const description = await encoder.survey({
-						track: source.video,
-						at,
-						colour: source.colour,
-					});
-					const key = description && describeKey({ description });
-					if (key && !encodedRewrites.has(key)) {
-						encodedRewrites.set(
-							key,
-							sets.add({ config: parse(description) }).rewrite,
-						);
-					}
-				}
-			}
-			decoderConfig = { ...first.videoConfig, description: sets.description };
-		}
-		const rewriteEncoded = ({ packet, description }: EncodedPiecePacket) => {
-			if (codec !== "avc") return packet;
-			const rewrite =
-				description && encodedRewrites.get(describeKey({ description }));
-			if (!rewrite)
-				throw new Error("The encoder changed its settings part way");
-			return packet.clone({ data: rewrite(packet.data) });
-		};
-
-		const writingApp = await getWritingApp();
-		const target = file
-			? new StreamTarget(file.writable, {
-					chunked: true,
-					chunkSize: FILE_CHUNK_SIZE,
-				})
-			: new BufferTarget();
-		const output = new Output({
-			format: createOutputFormat({ format, isStreamed: !!file, writingApp }),
-			target,
+		const { output, target, videoSource } = await createFastOutput({
+			format,
+			file,
+			tags,
+			codec,
+			ordered,
 		});
-		output.setMetadataTags(getOutputTags({ format, writingApp, tags }));
-		const videoSource = new EncodedVideoPacketSource(codec);
-		const sameTimescale = ordered.every(
-			(source) => source.video.timeResolution === first.video.timeResolution,
-		);
-		output.addVideoTrack(videoSource, {
-			rotation: first.video.rotation,
-			// The files' time base, in MP4's timescale; Matroska rounds to it.
-			frameRate:
-				(format === "mp4" || format === "mov") && sameTimescale
-					? first.video.timeResolution
-					: undefined,
+		const sound = await addFastSound({
+			output,
+			audio,
+			first: ordered[0],
+			placed,
+			sources,
+			tracks,
+			mediaAssets,
+			format,
+			total,
 		});
-
-		let sound: SoundFeed | null = null;
-		const copied =
-			audio?.passthrough && canCopySound({ placed, sources, tracks, format });
-		if (copied && first.audio?.codec && first.audioConfig) {
-			const audioSource = new EncodedAudioPacketSource(first.audio.codec);
-			output.addAudioTrack(audioSource);
-			sound = new CopiedSoundFeed({
-				packets: copySound({ placed }),
-				source: audioSource,
-				decoderConfig: first.audioConfig,
-			});
-		} else if (audio) {
-			soundtrack = mixTimelineAudio({
-				tracks: buildFastSoundTracks({ tracks, placed }),
-				mediaAssets,
-				duration: Math.round(total * TICKS_PER_SECOND),
-				loudness: audio.loudness,
-			});
-			if (soundtrack) {
-				const audioSource = await createSoundtrackSource({
-					format,
-					audioSettings: audio,
-				});
-				output.addAudioTrack(audioSource);
-				sound = new SoundtrackFeed({
-					windows: soundtrack,
-					source: audioSource,
-					isMono: audio.channels === 1,
-				});
-			}
-		}
+		soundtrack = sound.soundtrack;
 
 		await output.start();
 		let isFirstPacket = true;
 		const addVideo = async ({ packet }: { packet: EncodedPacket }) => {
-			await sound?.addUntil({ time: packet.timestamp });
+			await sound.feed?.addUntil({ time: packet.timestamp });
 			await videoSource.add(
 				packet,
-				isFirstPacket ? { decoderConfig } : undefined,
+				isFirstPacket ? { decoderConfig: joined.decoderConfig } : undefined,
 			);
 			isFirstPacket = false;
 			onProgress?.(Math.min(1, packet.timestamp / total));
 		};
-		const cancel = async () => {
+		const isWritten = await writeClips({
+			placed,
+			encoder,
+			rewrites: joined.rewrites,
+			rewriteEncoded: joined.rewriteEncoded,
+			addVideo,
+			isCancelled,
+		});
+		if (!isWritten) {
 			await output.cancel();
 			await file?.discard();
 			return null;
-		};
-
-		for (const { source, cut, outStart } of placed) {
-			const offset = outStart - cut.start;
-			const encodePiece = async ({
-				from,
-				to,
-			}: {
-				from: number;
-				to: number;
-			}) => {
-				if (!encoder) throw new Error("Smart Cut has no encoder");
-				const encoded = await encoder.encode({
-					track: source.video,
-					from,
-					to,
-					offset,
-					colour: source.colour,
-				});
-				for (const piece of encoded)
-					await addVideo({ packet: rewriteEncoded(piece) });
-			};
-			if (cut.headEnd !== null)
-				await encodePiece({ from: cut.start, to: cut.headEnd });
-			if (isCancelled()) return await cancel();
-			if (cut.copyFrom) {
-				const rewrite = rewrites.get(source) ?? ((data: Uint8Array) => data);
-				for await (const packet of source.videoSink.packets(cut.copyFrom)) {
-					const step = getCopyStep({
-						packet,
-						copyFrom: cut.copyFrom,
-						until: cut.copyUntil,
-					});
-					if (step === "stop") break;
-					if (step === "skip") continue;
-					await addVideo({
-						packet: packet.clone({
-							data: rewrite(packet.data),
-							timestamp: Math.max(0, packet.timestamp + offset),
-						}),
-					});
-					if (isCancelled()) return await cancel();
-				}
-			}
-			if (cut.tailStart !== null)
-				await encodePiece({ from: cut.tailStart, to: cut.copyUntil });
-			if (isCancelled()) return await cancel();
 		}
 
-		await sound?.addUntil({ time: Infinity });
+		await sound.feed?.addUntil({ time: Infinity });
 		videoSource.close();
 		await output.finalize();
 		onProgress?.(1);
