@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use super::av::{any, av, bridged, describe, dictionary, file_url, seconds, to_seconds};
+use super::frame_reader::{Frame, FrameReader, FrameSource};
 use super::settings::SourceInfo;
 use super::turn::Turner;
 use objc2::rc::Retained;
@@ -20,16 +21,6 @@ use objc2_core_video::{
     kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_32BGRA,
 };
 use objc2_foundation::{NSDictionary, NSNumber, NSString};
-
-// The tolerance between a time asked for and a frame's: far under a frame.
-const EPSILON: f64 = 1e-4;
-
-// How far ahead decoding on is quicker than seeking.
-const SEEK_AHEAD: f64 = 2.0;
-
-// Reading starts at least this long before a source's end, so as to find its
-// last frame, which starts before the end by its own duration.
-const LAST_SEEK: f64 = 1.0;
 
 /// What a source is, if AVFoundation can decode its pictures.
 pub fn probe(location: &Path) -> Result<Option<SourceInfo>, String> {
@@ -75,25 +66,10 @@ fn video_track(asset: &AVURLAsset) -> Result<Option<Retained<AVAssetTrack>>, Str
     Ok(tracks.firstObject())
 }
 
-struct Frame {
-    time: f64,
-    pixels: CFRetained<CVPixelBuffer>,
-}
-
 /// A source's frames from a time on: the one showing at each time asked,
-/// each later than the last, or a seek.
+/// each later than the last, or a seek (`frame_reader.rs`).
 pub struct VideoReader {
-    asset: Retained<AVURLAsset>,
-    track: Retained<AVAssetTrack>,
-    reader: Retained<AVAssetReader>,
-    output: Retained<AVAssetReaderTrackOutput>,
-    /// Where reading started, and the frames either side of the time last asked.
-    start: f64,
-    current: Option<Frame>,
-    next: Option<Frame>,
-    is_done: bool,
-    /// Where reading may start and still find a frame: before the last.
-    latest_start: f64,
+    frames: FrameReader<Source>,
     rotation: u32,
 }
 
@@ -103,22 +79,18 @@ impl VideoReader {
         let track = video_track(&asset)?.ok_or("the file has no pictures")?;
         #[allow(deprecated)]
         let range = unsafe { track.timeRange() };
-        let latest_start = to_seconds(range.start) + to_seconds(range.duration) - LAST_SEEK;
-        let time = time.min(latest_start);
-        let (reader, output) = start_reading(&asset, &track, time)?;
+        let end = to_seconds(range.start) + to_seconds(range.duration);
         let rotation = rotation(&track);
-        Ok(Self {
-            asset,
-            track,
-            reader,
-            output,
-            start: time,
-            current: None,
-            next: None,
-            is_done: false,
-            latest_start,
-            rotation,
-        })
+        let frames = FrameReader::open(end, time, |start| {
+            let (reader, output) = start_reading(&asset, &track, start)?;
+            Ok(Source {
+                asset,
+                track,
+                reader,
+                output,
+            })
+        })?;
+        Ok(Self { frames, rotation })
     }
 
     /// How its pictures are turned to be shown: clockwise, in degrees.
@@ -129,65 +101,51 @@ impl VideoReader {
     /// The frame showing at `time`: the last one to start by then, or the
     /// first if none has. None if the source has no frames at all.
     pub fn frame_at(&mut self, time: f64) -> Result<Option<(f64, &CVPixelBuffer)>, String> {
-        let current_time = self.current.as_ref().map(|frame| frame.time);
-        let is_behind = time + EPSILON < current_time.unwrap_or(self.start);
-        let is_far_ahead = current_time.is_some_and(|current| time > current + SEEK_AHEAD);
-        if is_behind || is_far_ahead {
-            self.seek(time)?;
-        }
-        if self.current.is_none() && self.next.is_none() {
-            self.next = self.read()?;
-        }
-        while let Some(next) = self.next.take() {
-            if next.time > time + EPSILON && self.current.is_some() {
-                self.next = Some(next);
-                break;
-            }
-            self.current = Some(next);
-            self.next = self.read()?;
-        }
-        Ok(self
-            .current
-            .as_ref()
-            .map(|frame| (frame.time, &*frame.pixels)))
+        let frame = self.frames.frame_at(time)?;
+        Ok(frame.map(|(time, pixels)| (time, &**pixels)))
     }
+}
+
+/// A source's track, read from a time on.
+struct Source {
+    asset: Retained<AVURLAsset>,
+    track: Retained<AVAssetTrack>,
+    reader: Retained<AVAssetReader>,
+    output: Retained<AVAssetReaderTrackOutput>,
+}
+
+impl FrameSource for Source {
+    type Picture = CFRetained<CVPixelBuffer>;
 
     fn seek(&mut self, time: f64) -> Result<(), String> {
-        // Past the end, from before the last frame, to show it.
-        let time = time.min(self.latest_start);
         unsafe { self.reader.cancelReading() };
         let (reader, output) = start_reading(&self.asset, &self.track, time)?;
         self.reader = reader;
         self.output = output;
-        self.start = time;
-        self.current = None;
-        self.next = None;
-        self.is_done = false;
         Ok(())
     }
 
-    fn read(&mut self) -> Result<Option<Frame>, String> {
-        while !self.is_done {
-            let Some(sample) = (unsafe { self.output.copyNextSampleBuffer() }) else {
-                self.is_done = true;
-                if unsafe { self.reader.status() } == AVAssetReaderStatus::Failed {
-                    let error = unsafe { self.reader.error() };
-                    return Err(describe(error, "Couldn't decode a source"));
-                }
-                break;
-            };
+    fn read(&mut self) -> Result<Option<Frame<Self::Picture>>, String> {
+        while let Some(sample) = unsafe { self.output.copyNextSampleBuffer() } {
             // Samples without a picture (markers) are skipped.
             let Some(pixels) = (unsafe { sample.image_buffer() }) else {
                 continue;
             };
             let time = to_seconds(unsafe { sample.presentation_time_stamp() });
-            return Ok(Some(Frame { time, pixels }));
+            return Ok(Some(Frame {
+                time,
+                picture: pixels,
+            }));
+        }
+        if unsafe { self.reader.status() } == AVAssetReaderStatus::Failed {
+            let error = unsafe { self.reader.error() };
+            return Err(describe(error, "Couldn't decode a source"));
         }
         Ok(None)
     }
 }
 
-impl Drop for VideoReader {
+impl Drop for Source {
     fn drop(&mut self) {
         unsafe { self.reader.cancelReading() };
     }

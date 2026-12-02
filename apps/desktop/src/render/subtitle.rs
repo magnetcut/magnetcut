@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 use std::ptr::{self, NonNull};
 
 use super::av::{any, av, bridged, cf_dictionary, describe, dictionary, packet_sample, seconds};
+use super::mp4_index;
 use super::settings::{SubtitleCue, SubtitleTrack};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -173,49 +174,23 @@ fn format((width, height): (u32, u32)) -> Result<CFRetained<CMFormatDescription>
     Ok(unsafe { CFRetained::from_raw(format) })
 }
 
-/// A timed text sample: the text's length in bytes, big end first, then the
-/// text in UTF-8; empty, it clears the screen.
-pub fn sample_data(text: &str) -> Vec<u8> {
-    let bytes = text.as_bytes();
-    let length = bytes.len().min(usize::from(u16::MAX));
-    let mut data = Vec::with_capacity(length + 2);
-    data.extend((length as u16).to_be_bytes());
-    data.extend(&bytes[..length]);
-    data
-}
-
-/// The track's samples, one after another from zero: each line, and an empty
-/// sample for each stretch with none.
+/// The track's samples, as `mp4_index.rs` makes them on every system: each
+/// line, and an empty sample for each stretch with none.
 fn samples(
     cues: &[SubtitleCue],
     format: &CMFormatDescription,
 ) -> Result<VecDeque<CFRetained<CMSampleBuffer>>, String> {
-    let mut cues: Vec<&SubtitleCue> = cues.iter().filter(|cue| cue.end > cue.start).collect();
-    cues.sort_by(|a, b| a.start.total_cmp(&b.start));
-    let mut samples = VecDeque::new();
-    let mut at = 0.0;
-    for cue in cues {
-        let start = cue.start.max(at);
-        if cue.end <= start {
-            continue;
-        }
-        if start > at {
-            samples.push_back(packet_sample(
-                &sample_data(""),
+    mp4_index::samples(cues)
+        .into_iter()
+        .map(|(start, end, text)| {
+            packet_sample(
+                &mp4_index::sample_data(&text),
                 format,
-                seconds(at),
-                seconds(start - at),
-            )?);
-        }
-        samples.push_back(packet_sample(
-            &sample_data(&cue.text),
-            format,
-            seconds(start),
-            seconds(cue.end - start),
-        )?);
-        at = cue.end;
-    }
-    Ok(samples)
+                seconds(start),
+                seconds(end - start),
+            )
+        })
+        .collect()
 }
 
 impl SubtitleInput {
@@ -271,17 +246,5 @@ impl SubtitleInput {
 
     pub fn is_finished(&self) -> bool {
         self.is_finished
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_sample_is_the_text_after_its_length() {
-        assert_eq!(sample_data("Hi"), [0, 2, b'H', b'i']);
-        assert_eq!(sample_data(""), [0, 0]);
-        assert_eq!(sample_data("é").len(), 4);
     }
 }

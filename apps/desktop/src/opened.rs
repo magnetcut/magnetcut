@@ -44,7 +44,7 @@ impl OpenedFiles {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .extend(paths);
-        if let Err(error) = app.emit_to("main", EVENT, ()) {
+        if let Err(error) = app.emit_to(crate::MAIN_WINDOW, EVENT, ()) {
             eprintln!("opened files: {error}");
         }
     }

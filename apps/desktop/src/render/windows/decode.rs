@@ -20,20 +20,11 @@ use windows::Win32::System::Com::StructuredStorage::{
 use windows::Win32::System::Variant::VT_I8;
 use windows::core::{GUID, PCWSTR};
 
+use super::frame_reader::{Frame, FrameReader, FrameSource};
 use super::frames::{Picture, Pixels};
 use super::media_foundation::{TICKS_PER_SECOND, attributes, hd_colors, start, text, unpair, wide};
 use super::settings::SourceInfo;
 use super::turn::Turner;
-
-// The tolerance between a time asked for and a frame's: far under a frame.
-const EPSILON: f64 = 1e-4;
-
-// How far ahead decoding on is quicker than seeking.
-const SEEK_AHEAD: f64 = 2.0;
-
-// Reading starts at least this long before a source's end, so as to find its
-// last frame, which starts before the end by its own duration.
-const LAST_SEEK: f64 = 1.0;
 
 const VIDEO: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
 
@@ -169,10 +160,12 @@ impl Source {
             duration,
         })
     }
+}
 
-    /// Reading on from the key frame before `time`: the frames before it
-    /// come first.
-    fn seek(&self, time: f64) -> Result<(), String> {
+impl FrameSource for Source {
+    type Picture = Decoded;
+
+    fn seek(&mut self, time: f64) -> Result<(), String> {
         let ticks = (time.max(0.0) * TICKS_PER_SECOND as f64) as i64;
         let position = PROPVARIANT {
             Anonymous: PROPVARIANT_0 {
@@ -186,8 +179,7 @@ impl Source {
         unsafe { self.reader.SetCurrentPosition(&GUID::zeroed(), &position) }.map_err(text)
     }
 
-    /// The next frame, None at the end.
-    fn read(&mut self) -> Result<Option<Frame>, String> {
+    fn read(&mut self) -> Result<Option<Frame<Decoded>>, String> {
         loop {
             let mut flags = 0u32;
             let mut time = 0i64;
@@ -279,90 +271,34 @@ impl Picture for Decoded {
     }
 }
 
-struct Frame {
-    time: f64,
-    picture: Decoded,
-}
-
 /// A source's frames from a time on: the one showing at each time asked,
-/// each later than the last, or a seek.
+/// each later than the last, or a seek (`frame_reader.rs`).
 pub struct VideoReader {
-    source: Source,
-    /// Where reading started, and the frames either side of the time last asked.
-    start: f64,
-    current: Option<Frame>,
-    next: Option<Frame>,
-    is_done: bool,
-    /// Where reading may start and still find a frame: before the last.
-    latest_start: f64,
+    frames: FrameReader<Source>,
+    rotation: u32,
 }
 
 impl VideoReader {
     pub fn open(location: &Path, time: f64) -> Result<Self, String> {
-        let source = Source::open(location)?;
-        let latest_start = (source.duration - LAST_SEEK).max(0.0);
-        let time = time.min(latest_start);
-        if time > 0.0 {
-            source.seek(time)?;
-        }
-        Ok(Self {
-            source,
-            start: time,
-            current: None,
-            next: None,
-            is_done: false,
-            latest_start,
-        })
+        let mut source = Source::open(location)?;
+        let rotation = source.rotation;
+        let frames = FrameReader::open(source.duration, time, |start| {
+            if start > 0.0 {
+                source.seek(start)?;
+            }
+            Ok(source)
+        })?;
+        Ok(Self { frames, rotation })
     }
 
     /// How its pictures are turned to be shown: clockwise, in degrees.
     pub fn rotation(&self) -> u32 {
-        self.source.rotation
+        self.rotation
     }
 
     /// The frame showing at `time`: the last one to start by then, or the
     /// first if none has. None if the source has no frames at all.
     pub fn frame_at(&mut self, time: f64) -> Result<Option<(f64, &Decoded)>, String> {
-        let current_time = self.current.as_ref().map(|frame| frame.time);
-        let is_behind = time + EPSILON < current_time.unwrap_or(self.start);
-        let is_far_ahead = current_time.is_some_and(|current| time > current + SEEK_AHEAD);
-        if is_behind || is_far_ahead {
-            self.seek(time)?;
-        }
-        if self.current.is_none() && self.next.is_none() {
-            self.next = self.read()?;
-        }
-        while let Some(next) = self.next.take() {
-            if next.time > time + EPSILON && self.current.is_some() {
-                self.next = Some(next);
-                break;
-            }
-            self.current = Some(next);
-            self.next = self.read()?;
-        }
-        Ok(self
-            .current
-            .as_ref()
-            .map(|frame| (frame.time, &frame.picture)))
-    }
-
-    fn seek(&mut self, time: f64) -> Result<(), String> {
-        // Past the end, from before the last frame, to show it.
-        let time = time.min(self.latest_start);
-        self.source.seek(time)?;
-        self.start = time;
-        self.current = None;
-        self.next = None;
-        self.is_done = false;
-        Ok(())
-    }
-
-    fn read(&mut self) -> Result<Option<Frame>, String> {
-        if self.is_done {
-            return Ok(None);
-        }
-        let frame = self.source.read()?;
-        self.is_done = frame.is_none();
-        Ok(frame)
+        self.frames.frame_at(time)
     }
 }

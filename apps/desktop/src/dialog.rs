@@ -1,10 +1,73 @@
-// The open and save dialogs show the files their filter's extensions name.
-// macOS and Windows match those whatever their case; GTK, on Linux and the
-// BSDs, matches its patterns ("*.mp4") exactly, and so hid "CLIP.MP4". There,
-// each letter is given as both ("[mM][pP]4"), a pattern GTK reads as a glob.
+// The app's open, save and folder dialogs: over the editor's window, and
+// answered off the async runtime's threads, which their blocking calls would
+// hold.
+//
+// They show the files their filter's extensions name. macOS and Windows match
+// those whatever their case; GTK, on Linux and the BSDs, matches its patterns
+// ("*.mp4") exactly, and so hid "CLIP.MP4". There, each letter is given as
+// both ("[mM][pP]4"), a pattern GTK reads as a glob.
 
-use tauri::Runtime;
-use tauri_plugin_dialog::FileDialogBuilder;
+use std::path::PathBuf;
+
+use tauri::{AppHandle, Manager, Runtime};
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
+
+/// A file dialog over the editor's window (a sheet on macOS), opening in
+/// `folder` if that's one.
+pub fn file_dialog<R: Runtime>(app: &AppHandle<R>, folder: Option<String>) -> FileDialogBuilder<R> {
+    let mut dialog = app.dialog().file();
+    if let Some(folder) = folder.map(PathBuf::from).filter(|path| path.is_dir()) {
+        dialog = dialog.set_directory(folder);
+    }
+    match app.get_webview_window(crate::MAIN_WINDOW) {
+        Some(window) => dialog.set_parent(&window),
+        None => dialog,
+    }
+}
+
+/// The file picked, or none if cancelled.
+pub async fn pick_file<R: Runtime>(
+    dialog: FileDialogBuilder<R>,
+) -> Result<Option<PathBuf>, String> {
+    Ok(answer(move || dialog.blocking_pick_file())
+        .await?
+        .and_then(into_path))
+}
+
+/// The files picked: none if cancelled.
+pub async fn pick_files<R: Runtime>(dialog: FileDialogBuilder<R>) -> Result<Vec<PathBuf>, String> {
+    let picked = answer(move || dialog.blocking_pick_files()).await?;
+    Ok(picked.into_iter().flatten().filter_map(into_path).collect())
+}
+
+/// Where to save, or none if cancelled.
+pub async fn save_file<R: Runtime>(
+    dialog: FileDialogBuilder<R>,
+) -> Result<Option<PathBuf>, String> {
+    Ok(answer(move || dialog.blocking_save_file())
+        .await?
+        .and_then(into_path))
+}
+
+/// The folder picked, or none if cancelled.
+pub async fn pick_folder<R: Runtime>(
+    dialog: FileDialogBuilder<R>,
+) -> Result<Option<PathBuf>, String> {
+    Ok(answer(move || dialog.blocking_pick_folder())
+        .await?
+        .and_then(into_path))
+}
+
+async fn answer<T: Send + 'static>(ask: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(ask)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+/// A path on this computer: not a URL, as on mobile.
+fn into_path(file: FilePath) -> Option<PathBuf> {
+    file.into_path().ok()
+}
 
 pub trait AnyCaseFilter {
     /// `add_filter`, for files with these extensions in any case.

@@ -20,7 +20,7 @@ const TIMESCALE: u32 = 1000;
 
 /// A track's samples, one after another from zero, as (start, end, text):
 /// each line, and an empty sample for each stretch with none, which clears
-/// the screen (as `subtitle.rs` writes them on a Mac).
+/// the screen (on a Mac too, where `subtitle.rs` writes them).
 pub fn samples(cues: &[SubtitleCue]) -> Vec<(f64, f64, String)> {
     let mut cues: Vec<&SubtitleCue> = cues.iter().filter(|cue| cue.end > cue.start).collect();
     cues.sort_by(|a, b| a.start.total_cmp(&b.start));
@@ -51,7 +51,7 @@ fn utf8_prefix(text: &str, max: usize) -> &str {
 
 /// A timed text sample: the text's length in bytes, big end first, then the
 /// text in UTF-8 (as much as 16 bits count); empty, it clears the screen.
-fn sample_data(text: &str) -> Vec<u8> {
+pub(super) fn sample_data(text: &str) -> Vec<u8> {
     let text = utf8_prefix(text, usize::from(u16::MAX));
     let mut data = Vec::with_capacity(text.len() + 2);
     data.extend((text.len() as u16).to_be_bytes());
@@ -747,7 +747,7 @@ pub fn read_tracks(path: &Path) -> Vec<Vec<(f64, f64, String)>> {
 mod tests {
     use super::{
         FileTag, FileTags, SubtitleCue, boxed, children, chunk_offsets, full_box, move_index,
-        samples, user_data, user_text,
+        sample_data, samples, user_data, user_text,
     };
 
     /// The boxes in user data `udta`, by type, each with what's in it.
@@ -832,6 +832,23 @@ mod tests {
         let data = user_text(b"\xa9cmt", &"é".repeat(40_000));
         assert_eq!(u16::from_be_bytes([data[8], data[9]]), 65_534);
         assert!(std::str::from_utf8(&data[12..]).is_ok());
+    }
+
+    #[test]
+    fn a_sample_is_the_text_after_its_length() {
+        assert_eq!(sample_data("Hi"), [0, 2, b'H', b'i']);
+        assert_eq!(sample_data(""), [0, 0]);
+        assert_eq!(sample_data("é").len(), 4);
+    }
+
+    #[test]
+    fn a_line_too_long_for_its_sample_keeps_whole_characters() {
+        // 40,000 two-byte characters: 80,000 bytes, more than 16 bits count.
+        let data = sample_data(&"é".repeat(40_000));
+        let length = usize::from(u16::from_be_bytes([data[0], data[1]]));
+        assert_eq!(length, 65_534);
+        assert_eq!(data.len(), length + 2);
+        assert!(std::str::from_utf8(&data[2..]).is_ok());
     }
 
     #[test]
