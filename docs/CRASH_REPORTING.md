@@ -7,23 +7,28 @@ and builds without Sentry configured do not show the prompt.
 
 Sentry receives errors only after the user opts in.
 It is off by default. Enabling it starts reporting errors, panics and (on Linux)
-WebKit web process crashes at once; native minidumps start at the next launch,
-since their reporter process must start before GTK/WebKit. Turning it off stops
-new events immediately. An upload already in flight may complete.
+WebKit web process crashes at once; native minidumps (macOS and Windows) start at
+the next launch, since their reporter process must start before the web view.
+Linux sends none: a Linux minidump holds the process's whole environment and
+command line. Turning it off stops new events immediately. An upload already in
+flight may complete.
 Development builds and `MAGNETCUT_PROBE` runs do not report by default.
 
 Projects in the `salamacchine` organization:
 
-- `magnetcut-desktop` (`rust`): Rust panics and native minidumps, including faults
-  in libraries loaded into MagnetCut's process.
+- `magnetcut-desktop` (`rust`): Rust panics and native minidumps (macOS and
+  Windows), including faults in libraries loaded into MagnetCut's process.
 - `magnetcut-web` (`javascript-nextjs`): uncaught frontend exceptions, rejected
   promises, and React render errors in the static frontend.
 
 Tracing, replays, analytics, logs, metrics and automatic session reporting are
 not enabled. Browser click/console/network breadcrumbs are excluded. Default
-personal-data collection is disabled; errors can still contain application data
-in their messages, and native minidumps can contain memory fragments. No project
-files or media are deliberately attached. Do not describe minidumps as anonymous.
+personal-data collection is disabled, and the desktop app writes the user's home
+folder as `~` in every path an event names (its own and its libraries', in a
+user's folder on Windows, and files quoted in messages). Errors can still contain
+application data in their messages, and native minidumps can contain memory
+fragments. No project files or media are deliberately attached. Do not describe
+minidumps as anonymous.
 
 ## Release configuration
 
@@ -53,9 +58,10 @@ may lack source context until the matching symbols/maps are uploaded.
 
 ## Linux
 
-WebKit uses a separate web process. MagnetCut records its abnormal termination
-and reason, but the native SDK does **not** capture a minidump from that process.
-Use the system core collector for its native stack. OOM kills and hangs may not
+No minidumps are sent from Linux, MagnetCut's own process's included: Rust panics
+and the web process's termination are reported, a native crash isn't. WebKit
+uses a separate web process: MagnetCut records its abnormal termination and
+reason. Use the system core collector for a native stack, of either process. OOM kills and hangs may not
 produce any core; check kernel logs or attach a debugger to a hanging process.
 
 On machines using `systemd-coredump`:
@@ -75,8 +81,8 @@ use the distro's debuginfod service. Keep full cores local unless specifically
 needed for an investigation; they can contain sensitive data and be very large.
 
 The reporting preference is in the platform config directory, beneath the app's
-bundle identifier, in `crash-reporting`. Temporary minidumps use the sibling
-`crashes` directory. Missing or malformed consent files disable reporting.
+bundle identifier, in `crash-reporting`. Temporary minidumps (macOS and Windows)
+use the sibling `crashes` directory. Missing or malformed consent files disable reporting.
 
 ## Verification
 
@@ -87,8 +93,8 @@ verification requires `NEXT_PUBLIC_SENTRY_TEST=1`. Neither switch enables consen
 by itself. Leave the frontend test flag unset for production builds.
 
 Trigger a temporary error through the app, confirm the issue and readable stack
-in each project, and remove the trigger. Test a native crash on Linux as well as
-a Rust panic: they exercise different reporting paths. Never deliberately crash
+in each project, and remove the trigger. Test a native crash on macOS or Windows
+as well as a Rust panic: they exercise different reporting paths. Never deliberately crash
 a session with unsaved work.
 
 For the free plan, monitor the organization's shared error and attachment

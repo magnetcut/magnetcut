@@ -75,7 +75,8 @@ export function CrashReportingPrompt() {
 					</p>
 					{isTauri() && (
 						<p className="text-muted-foreground text-sm">
-							Reporting starts the next time you open MagnetCut.
+							Errors are sent from now on. Native crash reports start next time
+							you open MagnetCut.
 						</p>
 					)}
 					{error && (
