@@ -44,8 +44,11 @@ branches), so neither a pull request's workflows nor this one changed on a branc
 - `SENTRY_AUTH_TOKEN`, a repository secret, optional: the symbols and source maps for crash
   reports.
 
-Whoever can push to main can still sign with them: required reviewers on the environment make
-each release wait for an approval.
+Whoever can push to main could still sign with them, so the environment has a required
+reviewer, the author: a release waits for an approval twice, in the run's page (Review
+deployments), once before the macOS app is signed and once before the updates are signed and the
+draft made. The release jobs restore no cache, which other workflows could have written: the
+Rust build and the Tauri CLI are built afresh each time.
 
 To release from a Mac instead, `apps/desktop/release.env` (copy
 `apps/desktop/release.env.example`): `TEAM_ID`, with the Developer ID certificate in the login
@@ -53,7 +56,8 @@ keychain; `NOTARY_PROFILE`, a notarytool keychain profile (`xcrun notarytool sto
 <name> --apple-id <you> --team-id <team> --password <app-specific password>`), or the API key
 as `APPLE_API_KEY_PATH`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`; `UPDATER_KEY`, the key's
 file, with its password in the login keychain, named by `UPDATER_KEY_PASSWORD_ITEM`. And the
-tools: `cargo install tauri-cli --version '^2' --locked`, `rustup target add
+tools: `cargo install tauri-cli --version '=2.12.5' --locked` (the release workflow's
+`TAURI_CLI_VERSION`, which release.sh checks), `rustup target add
 aarch64-apple-darwin x86_64-apple-darwin`, `gh` (logged in) and `jq`.
 
 ## Making a release

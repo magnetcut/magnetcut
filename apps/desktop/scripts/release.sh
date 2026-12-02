@@ -42,8 +42,9 @@
 #   - UPDATER_KEY, the updater's private key, and its password: in the login
 #     keychain (UPDATER_KEY_PASSWORD_ITEM) or in TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 #     (not for --unsigned; only these, cargo tauri and jq for --sign);
-#   - cargo tauri (tauri-cli 2), which bundles the macOS app; for the rest,
-#     bunx $TAURI_CLI does when that's set (as the release workflow sets it);
+#   - cargo tauri, at the release workflow's TAURI_CLI_VERSION, which bundles
+#     the macOS app; for the rest, bunx $TAURI_CLI does when that's set (as the
+#     release workflow sets it, to npm's package at the same version);
 #     gh, jq, and the Rust targets aarch64-apple-darwin and x86_64-apple-darwin.
 #
 # Each step checks its own result: an exit status of 0 is not evidence that
@@ -74,6 +75,19 @@ tauri() {
 
 say() { printf "\n\033[1;34m==>\033[0m %s\n" "$*"; }
 die() { printf "\n\033[1;31mERROR:\033[0m %s\n" "$*" >&2; exit 1; }
+
+# One Tauri CLI version, the release workflow's, wherever a release is built.
+TAURI_CLI_VERSION=$(sed -n 's/^  TAURI_CLI_VERSION: "\(.*\)"$/\1/p' .github/workflows/release.yml)
+[ -n "$TAURI_CLI_VERSION" ] || die "no TAURI_CLI_VERSION in .github/workflows/release.yml"
+INSTALL_TAURI="cargo install tauri-cli --version '=$TAURI_CLI_VERSION' --locked"
+# Whether `cargo tauri` is that version.
+check_cargo_tauri() {
+    local found
+    found=$(cargo tauri --version 2>/dev/null) \
+        || die "no cargo tauri, which bundles the macOS app: $INSTALL_TAURI"
+    [ "$found" = "tauri-cli $TAURI_CLI_VERSION" ] \
+        || die "cargo tauri is ${found#tauri-cli }, the release workflow's is $TAURI_CLI_VERSION: $INSTALL_TAURI"
+}
 
 [ -f "$DESKTOP/release.env" ] && source "$DESKTOP/release.env"
 
@@ -287,7 +301,11 @@ sign_elsewhere() {
     for tool in jq xxd; do
         command -v "$tool" >/dev/null || die "$tool is not installed"
     done
-    tauri --version >/dev/null 2>&1 || die "no Tauri CLI: cargo install tauri-cli --version '^2' --locked"
+    if [ -n "${TAURI_CLI:-}" ]; then
+        tauri --version >/dev/null 2>&1 || die "no Tauri CLI: bunx $TAURI_CLI fails"
+    else
+        check_cargo_tauri
+    fi
     NOTES="$(release_notes)"
     [ -n "$NOTES" ] || die "CHANGELOG.md has no section '## [$VERSION]'"
     load_key
@@ -317,9 +335,8 @@ have_api_key || [ -n "${NOTARY_PROFILE:-}" ] || die "no notarization credentials
 for tool in gh jq cargo xxd; do
     command -v "$tool" >/dev/null || die "$tool is not installed"
 done
-tauri --version >/dev/null 2>&1 || die "no Tauri CLI: cargo install tauri-cli --version '^2' --locked"
-cargo tauri --version >/dev/null 2>&1 \
-    || die "no cargo tauri, which bundles the macOS app: cargo install tauri-cli --version '^2' --locked"
+check_cargo_tauri
+[ -z "${TAURI_CLI:-}" ] || tauri --version >/dev/null 2>&1 || die "no Tauri CLI: bunx $TAURI_CLI fails"
 for target in aarch64-apple-darwin x86_64-apple-darwin; do
     rustup target list --installed | grep -qx "$target" || die "no Rust target $target: rustup target add $target"
 done
