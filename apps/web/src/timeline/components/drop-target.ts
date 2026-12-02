@@ -1,6 +1,10 @@
 import type { TimelineTrack, TimelineElement } from "@/timeline";
 import type { ComputeDropTargetParams, DropTarget } from "@/timeline";
-import { resolveTrackPlacement } from "@/timeline/placement";
+import {
+	resolveTrackPlacement,
+	type PlacementResult,
+	type PlacementTimeSpan,
+} from "@/timeline/placement";
 import { TIMELINE_TRACK_GAP_PX } from "./layout";
 import { getTrackHeight } from "./track-layout";
 import {
@@ -100,6 +104,70 @@ function fallbackNewTrackDropTarget({
 	};
 }
 
+function existingTrackDropTarget({
+	placement,
+	xPosition,
+}: {
+	placement: Extract<PlacementResult, { kind: "existingTrack" }>;
+	xPosition: MediaTime;
+}): DropTarget {
+	return {
+		trackIndex: placement.trackIndex,
+		isNewTrack: false,
+		insertPosition: null,
+		xPosition:
+			placement.adjustedStartTime !== undefined
+				? roundMediaTime({ time: placement.adjustedStartTime })
+				: xPosition,
+		targetElement: EMPTY_TARGET_ELEMENT,
+	};
+}
+
+/**
+ * A new video track right above a main track with nothing on it would leave
+ * the main track empty under the clip: the clip goes on the main track.
+ */
+function newTrackDropTarget({
+	tracks,
+	elementType,
+	timeSpan,
+	placement,
+	mainTrackIndex,
+}: {
+	tracks: ComputeDropTargetParams["tracks"];
+	elementType: ComputeDropTargetParams["elementType"];
+	timeSpan: PlacementTimeSpan;
+	placement: Extract<PlacementResult, { kind: "newTrack" }>;
+	mainTrackIndex: number;
+}): DropTarget {
+	const isMainEmpty = tracks.main.elements.every(
+		(element) => element.id === timeSpan.excludeElementId,
+	);
+	if (placement.insertIndex === mainTrackIndex && isMainEmpty) {
+		// Null for what a video track doesn't take.
+		const mainPlacement = resolveTrackPlacement({
+			tracks,
+			elementType,
+			timeSpans: [timeSpan],
+			strategy: { type: "explicit", trackId: tracks.main.id },
+		});
+		if (mainPlacement?.kind === "existingTrack") {
+			return existingTrackDropTarget({
+				placement: mainPlacement,
+				xPosition: timeSpan.startTime,
+			});
+		}
+	}
+
+	return {
+		trackIndex: placement.insertIndex,
+		isNewTrack: true,
+		insertPosition: placement.insertPosition,
+		xPosition: timeSpan.startTime,
+		targetElement: EMPTY_TARGET_ELEMENT,
+	};
+}
+
 export function computeDropTarget({
 	elementType,
 	mouseX,
@@ -128,33 +196,11 @@ export function computeDropTarget({
 								TICKS_PER_SECOND,
 						),
 					});
-
-	if (orderedTracks.length === 0) {
-		const placementResult = resolveTrackPlacement({
-			tracks,
-			elementType,
-			timeSpans: [{ startTime: xPosition, duration: elementDuration, excludeElementId }],
-			strategy: {
-				type: "preferIndex",
-				trackIndex: 0,
-				hoverDirection: "below",
-				createNewTrackOnly: true,
-			},
-		});
-		const emptyTimelineResult =
-			placementResult?.kind === "newTrack" ? placementResult : null;
-		if (!emptyTimelineResult) {
-			return fallbackNewTrackDropTarget({ xPosition });
-		}
-
-		return {
-			trackIndex: emptyTimelineResult.insertIndex,
-			isNewTrack: true,
-			insertPosition: emptyTimelineResult.insertPosition,
-			xPosition,
-			targetElement: EMPTY_TARGET_ELEMENT,
-		};
-	}
+	const timeSpan: PlacementTimeSpan = {
+		startTime: xPosition,
+		duration: elementDuration,
+		excludeElementId,
+	};
 
 	const trackAtMouse = getTrackAtY({
 		mouseY,
@@ -168,7 +214,7 @@ export function computeDropTarget({
 		const placementResult = resolveTrackPlacement({
 			tracks,
 			elementType,
-			timeSpans: [{ startTime: xPosition, duration: elementDuration, excludeElementId }],
+			timeSpans: [timeSpan],
 			strategy: {
 				type: "preferIndex",
 				trackIndex: isAboveAllTracks ? 0 : orderedTracks.length - 1,
@@ -176,19 +222,17 @@ export function computeDropTarget({
 				createNewTrackOnly: true,
 			},
 		});
-		const outOfBoundsResult =
-			placementResult?.kind === "newTrack" ? placementResult : null;
-		if (!outOfBoundsResult) {
+		if (placementResult?.kind !== "newTrack") {
 			return fallbackNewTrackDropTarget({ xPosition });
 		}
 
-		return {
-			trackIndex: outOfBoundsResult.insertIndex,
-			isNewTrack: true,
-			insertPosition: outOfBoundsResult.insertPosition,
-			xPosition,
-			targetElement: EMPTY_TARGET_ELEMENT,
-		};
+		return newTrackDropTarget({
+			tracks,
+			elementType,
+			timeSpan,
+			placement: placementResult,
+			mainTrackIndex,
+		});
 	}
 
 	const { trackIndex, relativeY } = trackAtMouse;
@@ -218,7 +262,7 @@ export function computeDropTarget({
 	const placementResult = resolveTrackPlacement({
 		tracks,
 		elementType,
-		timeSpans: [{ startTime: xPosition, duration: elementDuration, excludeElementId }],
+		timeSpans: [timeSpan],
 		strategy: {
 			type: "preferIndex",
 			trackIndex,
@@ -231,27 +275,16 @@ export function computeDropTarget({
 	}
 
 	if (placementResult.kind === "existingTrack") {
-		const adjustedXPosition =
-			placementResult.adjustedStartTime !== undefined
-				? roundMediaTime({ time: placementResult.adjustedStartTime })
-				: xPosition;
-
-		return {
-			trackIndex: placementResult.trackIndex,
-			isNewTrack: false,
-			insertPosition: null,
-			xPosition: adjustedXPosition,
-			targetElement: EMPTY_TARGET_ELEMENT,
-		};
+		return existingTrackDropTarget({ placement: placementResult, xPosition });
 	}
 
-	return {
-		trackIndex: placementResult.insertIndex,
-		isNewTrack: true,
-		insertPosition: placementResult.insertPosition,
-		xPosition,
-		targetElement: EMPTY_TARGET_ELEMENT,
-	};
+	return newTrackDropTarget({
+		tracks,
+		elementType,
+		timeSpan,
+		placement: placementResult,
+		mainTrackIndex,
+	});
 }
 
 export function getDropLineY({
