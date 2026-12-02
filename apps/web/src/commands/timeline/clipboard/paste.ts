@@ -1,10 +1,6 @@
-import {
-	Command,
-	createElementSelectionResult,
-	type CommandResult,
-} from "@/commands/base-command";
-import { EditorCore } from "@/core";
-import type { SceneTracks, TimelineElement } from "@/timeline";
+import type { CommandResult } from "@/commands/base-command";
+import { ReplayableTracksCommand } from "@/commands/timeline/replayable-tracks";
+import type { TimelineElement } from "@/timeline";
 import type { ElementClipboardItem } from "@/clipboard";
 import { generateUUID } from "@/utils/id";
 import {
@@ -21,9 +17,7 @@ import {
 	ZERO_MEDIA_TIME,
 } from "@/wasm";
 
-export class PasteCommand extends Command {
-	private savedState: SceneTracks | null = null;
-	private madeState: SceneTracks | null = null;
+export class PasteCommand extends ReplayableTracksCommand {
 	private pastedElements: { trackId: string; elementId: string }[] = [];
 	private readonly time: MediaTime;
 	private readonly clipboardItems: ElementClipboardItem[];
@@ -43,8 +37,7 @@ export class PasteCommand extends Command {
 	execute(): CommandResult | undefined {
 		if (this.clipboardItems.length === 0) return undefined;
 
-		const editor = EditorCore.getInstance();
-		this.savedState = editor.scenes.getActiveScene().tracks;
+		const savedState = this.startTracks();
 		this.pastedElements = [];
 
 		const minStart = this.clipboardItems.reduce(
@@ -55,7 +48,7 @@ export class PasteCommand extends Command {
 			this.clipboardItems[0].element.startTime,
 		);
 
-		let updatedTracks = this.savedState;
+		let updatedTracks = savedState;
 		const itemsByTrackId = groupClipboardItemsByTrackId({
 			clipboardItems: this.clipboardItems,
 		});
@@ -145,37 +138,11 @@ export class PasteCommand extends Command {
 			}
 		}
 
-		this.madeState = updatedTracks;
-		editor.timeline.updateTracks(updatedTracks);
-		return this.getSelectionResult();
+		return this.finishTracks({ tracks: updatedTracks });
 	}
 
-	undo(): void {
-		if (this.savedState) {
-			const editor = EditorCore.getInstance();
-			editor.timeline.updateTracks(this.savedState);
-		}
-	}
-
-	/** The copies as the first paste made them: the steps after it in the
-	 * history refer to their ids. */
-	redo(): CommandResult | undefined {
-		const editor = EditorCore.getInstance();
-		if (
-			!this.madeState ||
-			editor.scenes.getActiveScene().tracks !== this.savedState
-		) {
-			return this.execute();
-		}
-		editor.timeline.updateTracks(this.madeState);
-		return this.getSelectionResult();
-	}
-
-	private getSelectionResult(): CommandResult | undefined {
-		if (this.pastedElements.length > 0) {
-			return createElementSelectionResult(this.pastedElements);
-		}
-		return undefined;
+	protected getMadeElements(): { trackId: string; elementId: string }[] {
+		return this.pastedElements;
 	}
 
 	getPastedElements(): { trackId: string; elementId: string }[] {

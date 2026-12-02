@@ -1,23 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import {
-	ALL_FORMATS,
-	BufferTarget,
-	canEncodeVideo,
-	Conversion,
-	Input,
-	Output,
-	StreamTarget,
-	type VideoCodec,
-} from "mediabunny";
+import { canEncodeVideo, type VideoCodec } from "mediabunny";
 import { toast } from "sonner";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { EditorCore } from "@/core";
-import { adoptSavedFile, openFolderFile } from "@/export/disk-target";
-import { createOutputFormat } from "@/export/output-format";
-import { canReadDiskFiles, createMediaSource } from "@/media/disk-file";
-import { checkEncoderColour } from "@/media/encoder-colour";
-import { FILE_CHUNK_SIZE } from "@/services/renderer/scene-exporter";
+import { canReadDiskFiles } from "@/media/disk-file";
+import { convertMediaFile } from "./conversion";
 import type { MediaAsset, MediaProxy } from "./types";
 
 /*
@@ -112,30 +100,12 @@ export async function makeProxy({
 		? await invoke<string>("proxies_folder")
 		: null;
 
-	const input = new Input({
-		source: createMediaSource({ file: asset.file }),
-		formats: ALL_FORMATS,
-	});
-	const opened = folder ? await openFolderFile({ folder, name }) : null;
-	// mediabunny closes its stream when it's done and when it's cancelled: the
-	// file is kept only once the conversion has finished.
-	const writer = opened?.file.writable.getWriter();
-	const destination = writer
-		? new StreamTarget(
-				new WritableStream({ write: (chunk) => writer.write(chunk) }),
-				{ chunked: true, chunkSize: FILE_CHUNK_SIZE },
-			)
-		: new BufferTarget();
-	try {
-		// WebKit's H.264 says it's full range when it isn't (media/encoder-colour.ts).
-		checkEncoderColour();
-		const output = new Output({
-			format: createOutputFormat({ format, isStreamed: !!writer }),
-			target: destination,
-		});
-		const conversion = await Conversion.init({
-			input,
-			output,
+	const file = await convertMediaFile({
+		file: asset.file,
+		name,
+		format,
+		folder,
+		choose: async () => ({
 			video: {
 				codec,
 				width: size.width,
@@ -148,43 +118,14 @@ export async function makeProxy({
 				allowRotationMetadata: false,
 			},
 			audio: { discard: true },
-			showWarnings: false,
-		});
-		if (!conversion.isValid) {
-			const reasons = conversion.discardedTracks.map(({ reason }) => reason);
-			throw new Error(
-				`"${asset.name}" can't be converted here (${reasons.join(", ") || "no picture to convert"}).`,
-			);
-		}
-		const cancel = () => void conversion.cancel();
-		signal?.addEventListener("abort", cancel, { once: true });
-		conversion.onProgress = (progress) => onProgress?.(progress);
-		try {
-			await conversion.execute();
-		} finally {
-			signal?.removeEventListener("abort", cancel);
-		}
-		if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
-
-		if (writer && opened) {
-			await writer.close();
-			const file = await adoptSavedFile({ path: opened.path });
-			return { file, ...size };
-		}
-		const buffer =
-			destination instanceof BufferTarget ? destination.buffer : null;
-		if (!buffer) throw new Error(`"${asset.name}"'s proxy came out empty.`);
-		const file = new File([buffer], name, {
-			type: format === "webm" ? "video/webm" : "video/mp4",
-		});
-		return { file, ...size };
-	} catch (error) {
-		writer?.releaseLock();
-		await opened?.file.discard();
-		throw error;
-	} finally {
-		input.dispose();
-	}
+		}),
+		signal,
+		onProgress,
+		fileName: asset.name,
+		nothingToConvert: "no picture to convert",
+		emptyMessage: `"${asset.name}"'s proxy came out empty.`,
+	});
+	return { file, ...size };
 }
 
 interface ProxyState {
