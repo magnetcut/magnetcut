@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { defaultAudioEffectSettings } from "magnetcut-wasm";
 import {
 	AUDIO_EFFECT_PARAMS,
 	AUDIO_EFFECT_PRESETS,
@@ -109,6 +110,21 @@ describe("a clip's effect settings", () => {
 		}
 	});
 
+	test("show the chain's own defaults, for every setting it has", () => {
+		const defaults: Record<string, number | boolean> =
+			defaultAudioEffectSettings();
+		for (const param of AUDIO_EFFECT_PARAMS) {
+			const shown =
+				param.type === "select" ? Number(param.default) : param.default;
+			expect([param.key, shown]).toEqual([param.key, defaults[param.key]]);
+		}
+		expect(AUDIO_EFFECT_PARAMS.map(({ key }) => key).sort()).toEqual(
+			Object.keys(defaults).sort(),
+		);
+		// As typed in the inspector, not as an f32 reads in f64.
+		expect(defaults.echoFeedback).toBe(0.35);
+	});
+
 	test("a preset replaces the effects, and keeps the rest", () => {
 		const [off, voice] = AUDIO_EFFECT_PRESETS;
 		const params = { volume: -6, reverbEnabled: true, reverbMix: 0.8 };
@@ -180,5 +196,24 @@ describe("the equaliser's curve", () => {
 		});
 		expect(shelfLow).toBeCloseTo(-9, 0);
 		expect(Math.abs(shelfHigh)).toBeLessThan(0.1);
+	});
+
+	test("is the chain's, its ranges with it", () => {
+		const params = { eqMid2Gain: 60, eqLowGain: 6 };
+		// A peak's gain at its centre, as the chain takes it: 30 dB at most.
+		const [mid] = getEqResponse({
+			params,
+			frequencies: [1500],
+			only: "eqMid2",
+		});
+		expect(mid).toBeCloseTo(30, 6);
+		// The low shelf, down low, only in the whole curve.
+		const [alone] = getEqResponse({
+			params,
+			frequencies: [30],
+			only: "eqMid2",
+		});
+		const [all] = getEqResponse({ params, frequencies: [30] });
+		expect(all - alone).toBeCloseTo(6, 0);
 	});
 });

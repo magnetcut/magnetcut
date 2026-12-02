@@ -20,14 +20,10 @@ import { mediaTime, TICKS_PER_SECOND } from "@/wasm";
 import { resolveId } from "./ids";
 import { findShots } from "./shots";
 import { askUser, isCached } from "./consent";
-import {
-	findSilences,
-	integratedLoudness,
-	samplePeak,
-	type Stretch,
-} from "./sound";
+import { findSilences, measureLoudness, type Stretch } from "./sound";
 import { formatTime, parseTime } from "./time";
 import {
+	needNoExport,
 	needProject,
 	ToolError,
 	type Tool,
@@ -153,7 +149,7 @@ async function transcribe({
 export const listenTool: Tool = {
 	name: "listen",
 	description:
-		"Hear the timeline, over from-to or all of it: transcript (lines with times), words (numbered, each with its start-end in seconds, to cut by), silences (start-end in seconds), or loudness (integrated LUFS and peak). Transcribing runs Whisper on this computer.",
+		"Hear the timeline, over from-to or all of it: transcript (lines with times), words (numbered, each with its start-end in seconds, to cut by), silences (start-end in seconds), or loudness (integrated LUFS and true peak, as the export measures them). Transcribing runs Whisper on this computer.",
 	inputSchema: {
 		type: "object",
 		properties: {
@@ -206,20 +202,22 @@ export const listenTool: Tool = {
 				};
 			}
 			case "loudness": {
-				const channels = await soundOf({ editor, stretch });
-				const loudness = integratedLoudness({
-					channels,
+				const { integrated, truePeak } = measureLoudness({
+					channels: await soundOf({ editor, stretch }),
 					sampleRate: SOUND_RATE,
 				});
-				const peak = samplePeak({ channels });
+				const peak =
+					truePeak === null ? "" : `true peak ${truePeak.toFixed(1)} dBTP`;
 				return {
 					content: [
 						{
 							type: "text",
 							text:
-								loudness === null
+								truePeak === null
 									? "silent"
-									: `integrated ${loudness.toFixed(1)} LUFS, peak ${peak?.toFixed(1)} dBFS (sample peak)`,
+									: integrated === null
+										? `too short or too quiet for an integrated loudness; ${peak}`
+										: `integrated ${integrated.toFixed(1)} LUFS, ${peak}`,
 						},
 					],
 				};
@@ -277,6 +275,7 @@ export const findTool: Tool = {
 	run: async ({ args, context }) => {
 		const { editor, agent, progress, isStopped } = context;
 		needProject({ editor });
+		needNoExport({ editor });
 		if (args.what === "blackbars") {
 			const crop = await editor.renderer.detectBlackBars();
 			const project = editor.project.getActive();

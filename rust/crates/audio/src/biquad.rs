@@ -125,7 +125,6 @@ impl Coefficients {
 
     /// The gain at a frequency, as a ratio: for tests and for drawing the
     /// curve.
-    #[cfg(test)]
     pub(crate) fn magnitude(&self, frequency: f64, sample_rate: f64) -> f64 {
         let omega = 2.0 * PI * frequency / sample_rate;
         let (sin1, cos1) = omega.sin_cos();

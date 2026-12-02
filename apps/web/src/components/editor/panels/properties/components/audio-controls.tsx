@@ -7,6 +7,7 @@ import {
 	type KeyboardEvent,
 	type PointerEvent,
 } from "react";
+import { AUDIO_EFFECT_DEFAULTS } from "@/media/audio-effects";
 import {
 	EQ_BANDS,
 	getEqResponse,
@@ -332,22 +333,47 @@ const gainToY = (gain: number) =>
 	(GAIN_RANGE - clamp({ value: gain, min: -GAIN_RANGE, max: GAIN_RANGE })) /
 	(2 * GAIN_RANGE);
 
+/** A mid band: the only ones with a width (Q). */
+type PeakBand = Extract<EqBand, { kind: "peak" }>;
+
+/** A clip's setting, or the Rust chain's default where it hasn't got it. */
+function readSetting({
+	params,
+	key,
+	fallback,
+}: {
+	params: ParamValues;
+	key: string;
+	fallback: number;
+}): number {
+	const value = params[key];
+	return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
 function readBand({ params, band }: { params: ParamValues; band: EqBand }): {
 	gain: number;
 	frequency: number;
-	q: number;
 } {
-	const number = ({ key, fallback }: { key: string; fallback: number }) => {
-		const value = params[`${band.prefix}${key}`];
-		return typeof value === "number" && Number.isFinite(value)
-			? value
-			: fallback;
-	};
 	return {
-		gain: number({ key: "Gain", fallback: 0 }),
-		frequency: number({ key: "Frequency", fallback: band.frequency }),
-		q: number({ key: "Q", fallback: 1 }),
+		gain: readSetting({
+			params,
+			key: `${band.prefix}Gain`,
+			fallback: AUDIO_EFFECT_DEFAULTS[`${band.prefix}Gain` as const],
+		}),
+		frequency: readSetting({
+			params,
+			key: `${band.prefix}Frequency`,
+			fallback: band.frequency,
+		}),
 	};
+}
+
+function readQ({ params, band }: { params: ParamValues; band: PeakBand }) {
+	return readSetting({
+		params,
+		key: `${band.prefix}Q`,
+		fallback: AUDIO_EFFECT_DEFAULTS[`${band.prefix}Q` as const],
+	});
 }
 
 function toPoints({ response }: { response: number[] }): string {
@@ -429,7 +455,7 @@ export function EqEditor({
 			const q =
 				pending?.prefix === band.prefix
 					? pending.q
-					: readBand({ params: latest.current.params, band }).q;
+					: readQ({ params: latest.current.params, band });
 			const next = clamp({
 				value: q * Math.exp(-event.deltaY * 0.002),
 				min: Q_MIN,
@@ -459,9 +485,15 @@ export function EqEditor({
 
 	const resetBand = (band: EqBand) => {
 		onChange({
-			[`${band.prefix}Gain`]: 0,
+			[`${band.prefix}Gain`]:
+				AUDIO_EFFECT_DEFAULTS[`${band.prefix}Gain` as const],
 			[`${band.prefix}Frequency`]: band.frequency,
-			...(band.kind === "peak" ? { [`${band.prefix}Q`]: 1 } : {}),
+			...(band.kind === "peak"
+				? {
+						[`${band.prefix}Q`]:
+							AUDIO_EFFECT_DEFAULTS[`${band.prefix}Q` as const],
+					}
+				: {}),
 		});
 		onCommit();
 	};
@@ -698,7 +730,9 @@ export function EqEditor({
 				min={-GAIN_RANGE}
 				max={GAIN_RANGE}
 				step={GAIN_STEP}
-				defaultValue={0}
+				defaultValue={
+					AUDIO_EFFECT_DEFAULTS[`${selectedBand.prefix}Gain` as const]
+				}
 				format={(value) => formatDb({ value })}
 				onChange={(value) =>
 					onChange({ [`${selectedBand.prefix}Gain`]: value })
@@ -708,11 +742,13 @@ export function EqEditor({
 			{selectedBand.kind === "peak" && (
 				<SliderBar
 					label="Width (Q)"
-					value={selectedValues.q}
+					value={readQ({ params, band: selectedBand })}
 					min={Q_MIN}
 					max={Q_MAX}
 					step={0.01}
-					defaultValue={1}
+					defaultValue={
+						AUDIO_EFFECT_DEFAULTS[`${selectedBand.prefix}Q` as const]
+					}
 					scale="log"
 					format={(value) => value.toFixed(2)}
 					onChange={(value) => onChange({ [`${selectedBand.prefix}Q`]: value })}

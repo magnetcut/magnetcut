@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findSilences, integratedLoudness, samplePeak } from "../sound";
+import { findSilences, measureLoudness } from "../sound";
 
 const RATE = 48_000;
 
@@ -26,21 +26,35 @@ function joined({ parts }: { parts: Float32Array[] }): Float32Array {
 describe("the sound, measured", () => {
 	test("a 1 kHz tone 20 dB under full scale, in both channels, is -20 LUFS", () => {
 		const left = tone({ seconds: 3, amplitude: 0.1 });
-		const loudness = integratedLoudness({
+		const { integrated, truePeak } = measureLoudness({
 			channels: [left, left],
 			sampleRate: RATE,
 		});
-		expect(loudness).not.toBeNull();
-		expect(Math.abs((loudness ?? 0) + 20)).toBeLessThan(0.05);
-		expect(samplePeak({ channels: [left] })).toBeCloseTo(-20, 1);
+		expect(integrated).not.toBeNull();
+		expect(Math.abs((integrated ?? 0) + 20)).toBeLessThan(0.05);
+		expect(truePeak).toBeCloseTo(-20, 1);
+	});
+
+	test("the true peak is between the samples, where the sample peak misses it", () => {
+		// A quarter of the rate, sampled 45 degrees off its peaks: every sample
+		// is at 0.707 of the wave's height, 3 dB under it.
+		const samples = Float32Array.from(
+			{ length: RATE },
+			(_, i) => 0.5 * Math.sin((Math.PI / 2) * i + Math.PI / 4),
+		);
+		const { truePeak } = measureLoudness({
+			channels: [samples, samples],
+			sampleRate: RATE,
+		});
+		expect(Math.abs((truePeak ?? 0) - 20 * Math.log10(0.5))).toBeLessThan(0.5);
 	});
 
 	test("silence has no loudness", () => {
 		const quiet = new Float32Array(RATE * 2);
-		expect(
-			integratedLoudness({ channels: [quiet], sampleRate: RATE }),
-		).toBeNull();
-		expect(samplePeak({ channels: [quiet] })).toBeNull();
+		expect(measureLoudness({ channels: [quiet], sampleRate: RATE })).toEqual({
+			integrated: null,
+			truePeak: null,
+		});
 	});
 
 	test("finds the silences long enough, between the sounds", () => {

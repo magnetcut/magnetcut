@@ -3,10 +3,7 @@
 use std::f64::consts::PI;
 
 use crate::denoise::Denoise;
-use crate::{
-    ApplyAudioEffectsOptions, AudioEffectSettings, AudioEffectsChain, LoudnessMeter,
-    apply_audio_effects,
-};
+use crate::{AudioEffectSettings, AudioEffectsChain, LoudnessMeter, eq_response};
 
 /// A small xorshift generator, so the tests don't need a crate for noise.
 struct Random(u64);
@@ -69,12 +66,24 @@ fn gain_db(settings: &AudioEffectSettings, input: &[f32], rate: u32) -> f64 {
     db(rms(&output[0][half..]) / rms(&input[half..]))
 }
 
+/// A whole sound through the chain, as long as the input and lined up with
+/// it: the chain's latency made up.
 fn apply(settings: &AudioEffectSettings, channels: &[&[f32]], rate: u32) -> Vec<Vec<f32>> {
-    apply_audio_effects(ApplyAudioEffectsOptions {
-        channels,
-        sample_rate: rate,
-        settings,
-    })
+    let mut chain = AudioEffectsChain::new(settings, rate, channels.len());
+    let mut output = chain.process(channels);
+    let latency = chain.latency();
+    if latency > 0 {
+        let length = channels.first().map_or(0, |channel| channel.len());
+        let silence = vec![0.0f32; latency];
+        let silences = vec![silence.as_slice(); channels.len()];
+        let rest = chain.process(&silences);
+        for (channel, rest) in output.iter_mut().zip(rest) {
+            channel.extend(rest);
+            channel.drain(..latency);
+            channel.truncate(length);
+        }
+    }
+    output
 }
 
 /// The chain over a sound in blocks of random sizes, 1 sample among them.
@@ -202,6 +211,40 @@ fn the_shelves_lift_their_ends() {
     assert!((low - 6.0).abs() < 0.5, "{low}");
     assert!(middle.abs() < 0.5, "{middle}");
     assert!((high + 6.0).abs() < 1.0, "{high}");
+}
+
+#[test]
+fn the_equalisers_curve_is_what_the_chain_does() {
+    let settings = AudioEffectSettings {
+        eq_enabled: true,
+        eq_low_gain: 4.0,
+        eq_mid2_gain: -6.0,
+        eq_mid2_frequency: 2000.0,
+        eq_mid2_q: 2.0,
+        eq_high_gain: 3.0,
+        ..Default::default()
+    };
+    let frequencies = [60.0, 500.0, 2000.0, 8000.0];
+    let curve = eq_response(&settings, 48_000, &frequencies);
+    for (&frequency, &drawn) in frequencies.iter().zip(&curve) {
+        let measured = gain_db(&settings, &sine(frequency, 48_000, 2.0, 0.2), 48_000);
+        assert!(
+            (measured - drawn).abs() < 0.1,
+            "{frequency} Hz: drawn {drawn}, heard {measured}"
+        );
+    }
+    // Settings out of range as the chain takes them: 30 dB at most.
+    let loud = AudioEffectSettings {
+        eq_enabled: true,
+        eq_mid2_gain: 60.0,
+        ..Default::default()
+    };
+    assert!((eq_response(&loud, 48_000, &[1500.0])[0] - 30.0).abs() < 1e-9);
+    let off = AudioEffectSettings {
+        eq_mid2_gain: 6.0,
+        ..Default::default()
+    };
+    assert_eq!(eq_response(&off, 48_000, &[1500.0]), vec![0.0]);
 }
 
 #[test]
