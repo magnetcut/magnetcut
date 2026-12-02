@@ -6,6 +6,7 @@ import { fitExportSize } from "../settings";
 import {
 	describeFileTags,
 	describeSound,
+	formatMegabytes,
 	getCodecName,
 	getFitMegabytes,
 	summarizeExport,
@@ -72,6 +73,12 @@ describe("the names said", () => {
 			}),
 		).toBe("Opus 128 kbit/s stereo");
 		expect(describeSound({ sound: { kind: "none" } })).toBe("no sound");
+	});
+
+	test("a size's, as Finder counts it: exports' and updates' downloads", () => {
+		expect(formatMegabytes({ bytes: 4_250_000 })).toBe("4.3 MB");
+		expect(formatMegabytes({ bytes: 38_600_000 })).toBe("39 MB");
+		expect(formatMegabytes({ bytes: 2_340_000_000 })).toBe("2.3 GB");
 	});
 });
 

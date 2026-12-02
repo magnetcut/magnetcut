@@ -9,7 +9,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 export const EXPORT_PRIORITIES = ["normal", "low", "background"] as const;
 
-export type ExportPriority = (typeof EXPORT_PRIORITIES)[number];
+type ExportPriority = (typeof EXPORT_PRIORITIES)[number];
 
 export const EXPORT_PRIORITY_LABELS: Record<ExportPriority, string> = {
 	normal: "Normal",

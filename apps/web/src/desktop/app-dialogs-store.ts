@@ -1,7 +1,7 @@
 import type { Update } from "@tauri-apps/plugin-updater";
 import { create } from "zustand";
 
-export type AppDialog = "about" | "settings";
+type AppDialog = "about" | "settings";
 
 interface AppDialogsState {
 	openDialog: AppDialog | null;

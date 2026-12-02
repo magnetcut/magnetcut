@@ -6,7 +6,7 @@ import { roundMediaTime, TICKS_PER_SECOND, type MediaTime } from "@/wasm";
  */
 
 /** Its longer side, in pixels: the projects page shows it about 330 wide. */
-export const THUMBNAIL_MAX_SIZE = 640;
+const THUMBNAIL_MAX_SIZE = 640;
 
 export const THUMBNAIL_TYPE = "image/jpeg";
 export const THUMBNAIL_QUALITY = 0.85;

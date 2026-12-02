@@ -255,7 +255,7 @@ const SMALLEST_FIT = 240;
 
 /** The sound, as a size limit is worked back from it: encoded, at `kbps` at
  * most; copied as it is, at its own `bitrate`, in bits a second; or none. */
-export type FitSound =
+type FitSound =
 	| { isCopied: false; kbps: number }
 	| { isCopied: true; bitrate: number }
 	| null;

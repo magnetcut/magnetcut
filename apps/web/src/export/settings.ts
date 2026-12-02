@@ -15,7 +15,7 @@ export const EXPORT_VIDEO_CODECS = [
 export type ExportVideoCodec = (typeof EXPORT_VIDEO_CODECS)[number];
 
 /** Made only by the desktop app's native export, on macOS (`export/native.ts`). */
-export const NATIVE_ONLY_VIDEO_CODECS = ["prores", "prores-hq"] as const;
+const NATIVE_ONLY_VIDEO_CODECS = ["prores", "prores-hq"] as const;
 type NativeOnlyVideoCodec = (typeof NATIVE_ONLY_VIDEO_CODECS)[number];
 /** The codecs the web view's encoders may have. */
 export type WebVideoCodec = Exclude<ExportVideoCodec, NativeOnlyVideoCodec>;
@@ -97,7 +97,7 @@ const HEADER_BYTES = 16_000;
 // bit more to spare.
 const ENCODER_MARGIN = 0.04;
 // The least a picture is given, whatever the file's size.
-export const MIN_VIDEO_BITRATE = 100_000;
+const MIN_VIDEO_BITRATE = 100_000;
 // The most: far above any encoder's (H.264's highest level takes 800
 // Mbit/s), and within the 32 bits the desktop app reads it in.
 const MAX_VIDEO_BITRATE = 1_000_000_000;
@@ -200,7 +200,7 @@ function clampVideoBitrate({ bitrate }: { bitrate: number }): number {
 }
 
 /** How a film fits a size limit (`getSizeLimitFit`). */
-export type SizeLimitFit = "fits" | "starved" | "over";
+type SizeLimitFit = "fits" | "starved" | "over";
 
 /**
  * How a film fits a size limit, at a size with a codec, with the sound's

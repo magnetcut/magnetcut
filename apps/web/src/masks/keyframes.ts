@@ -20,8 +20,8 @@ import type { Mask } from "./types";
 // `masks.<mask id>.params.<key>`: a mask that follows what moves, a Hide
 // region's above all (docs/HIDE.md).
 
-export const MASK_PARAM_PATH_PREFIX = "masks.";
-export const MASK_PARAM_PATH_SUFFIX = ".params.";
+const MASK_PARAM_PATH_PREFIX = "masks.";
+const MASK_PARAM_PATH_SUFFIX = ".params.";
 
 /** The parameters a mask's place and size are: keyframed together. */
 export const MASK_GEOMETRY_KEYS = [

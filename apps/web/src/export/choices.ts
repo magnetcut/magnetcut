@@ -17,7 +17,7 @@ import {
 	type ExportVideoQuality,
 } from "./settings";
 import { COPY_MODES, type CopyMode } from "./fast/clips";
-import { FILTER_STRENGTHS, type FilterStrength } from "./filters";
+import { FILTER_STRENGTHS, NO_FILTERS, type FilterStrength } from "./filters";
 import { EXPORT_SUBTITLE_MODES, type ExportSubtitles } from "./subtitles";
 import {
 	DEFAULT_WIZARD_ANSWERS,
@@ -37,7 +37,7 @@ export type QualityMode = (typeof QUALITY_MODES)[number];
  * (`export/wizard.ts`) and sets the rest from the answers; Advanced is every
  * setting; Fast copies the clips out of their files, without the rest of the
  * timeline (`export/fast`). */
-export const PANEL_MODES = ["simple", "advanced", "fast"] as const;
+const PANEL_MODES = ["simple", "advanced", "fast"] as const;
 export type PanelMode = (typeof PANEL_MODES)[number];
 
 export interface ExportChoices {
@@ -93,9 +93,7 @@ export const DEFAULT_EXPORT_CHOICES: ExportChoices = {
 	audioKbps: 192,
 	channels: 2,
 	loudness: null,
-	deinterlace: false,
-	denoise: "off",
-	sharpen: "off",
+	...NO_FILTERS,
 	subtitles: "picture",
 	copyMode: "copy",
 	panelMode: "simple",

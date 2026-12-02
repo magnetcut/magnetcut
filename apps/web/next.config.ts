@@ -9,7 +9,9 @@ const nextConfig: NextConfig = {
 		removeConsole: process.env.NODE_ENV === "production",
 	},
 	reactStrictMode: true,
-	productionBrowserSourceMaps: true,
+	// Browser source maps only for a build that uploads them to Sentry, which
+	// deletes them after: none in the app.
+	productionBrowserSourceMaps: Boolean(process.env.SENTRY_AUTH_TOKEN),
 	// The desktop app serves the built files itself: there's no server.
 	output: "export",
 	images: {
@@ -29,6 +31,6 @@ export default withSentryConfig(nextConfig, {
 	},
 	sourcemaps: {
 		disable: !process.env.SENTRY_AUTH_TOKEN,
-		deleteSourcemapsAfterUpload: false,
+		deleteSourcemapsAfterUpload: true,
 	},
 });

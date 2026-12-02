@@ -65,7 +65,7 @@ export function getChannelsName({ count }: { count: number }): string {
 }
 
 /** The sound, as an export's summary says it. */
-export type SoundSummary =
+type SoundSummary =
 	| { kind: "copied"; codec: string; channels?: number }
 	| {
 			kind: "encoded";
@@ -145,7 +145,7 @@ export function getFitMegabytes({
 
 /** What's wrong with a size limit (`getSizeLimitFit`): none where the film
  * fits in it, or isn't a length to fit. */
-export function getLimitWarning({
+function getLimitWarning({
 	megabytes,
 	duration,
 	fps,
@@ -233,7 +233,7 @@ export function describeFileTags({
 }
 
 /** What the panel says of an export, but a Fast mode one's. */
-export interface ExportSummaryText {
+interface ExportSummaryText {
 	/** What the file holds: its size, frame rate, sound, filters and
 	 * container. */
 	details: string;

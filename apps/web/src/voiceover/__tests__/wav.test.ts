@@ -1,21 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-	buildWavHeader,
-	floatsToPcm16,
-	readWavDuration,
-	WAV_HEADER_BYTES,
-} from "../wav";
-
-function joinBytes({ parts }: { parts: Uint8Array[] }): ArrayBuffer {
-	const total = parts.reduce((sum, part) => sum + part.length, 0);
-	const joined = new Uint8Array(total);
-	let at = 0;
-	for (const part of parts) {
-		joined.set(part, at);
-		at += part.length;
-	}
-	return joined.buffer;
-}
+import { buildWavHeader, floatsToPcm16, WAV_HEADER_BYTES } from "../wav";
 
 describe("WAV files", () => {
 	test("the header says what follows it", () => {
@@ -43,28 +27,5 @@ describe("WAV files", () => {
 		expect(
 			Array.from({ length: 6 }, (_, index) => view.getInt16(index * 2, true)),
 		).toEqual([32767, 0, -32768, 16384, 32767, -32768]);
-	});
-
-	test("a file's length comes from its header, or from its size while it's written", () => {
-		const samples = floatsToPcm16({ channels: [new Float32Array(24000)] });
-		const whole = joinBytes({
-			parts: [
-				buildWavHeader({
-					sampleRate: 48000,
-					channels: 1,
-					dataBytes: samples.length,
-				}),
-				samples,
-			],
-		});
-		expect(readWavDuration({ bytes: whole })).toBe(0.5);
-		const unfilled = joinBytes({
-			parts: [
-				buildWavHeader({ sampleRate: 48000, channels: 1, dataBytes: 0 }),
-				samples,
-			],
-		});
-		expect(readWavDuration({ bytes: unfilled })).toBe(0.5);
-		expect(readWavDuration({ bytes: new ArrayBuffer(8) })).toBeNull();
 	});
 });

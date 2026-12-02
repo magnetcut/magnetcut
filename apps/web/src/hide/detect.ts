@@ -14,7 +14,7 @@ export interface Detection {
 
 /** A frame scaled to fit a square of `size`, centred, as a model's input:
  * where it went, to take what's found back to the frame. */
-export interface Letterbox {
+interface Letterbox {
 	data: Float32Array;
 	scale: number;
 	offsetX: number;
@@ -197,7 +197,7 @@ export function crop({
 }
 
 /** Boxes overlapping, as a share of both: for tracks found again. */
-export function intersectionOverUnion({
+function intersectionOverUnion({
 	a,
 	b,
 }: {
