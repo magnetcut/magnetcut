@@ -7,6 +7,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -15,13 +16,54 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-const DEFAULT_URL: &str = "http://127.0.0.1:47213/mcp";
-
 // How long the app may take to start and serve.
 const START_TIMEOUT: Duration = Duration::from_secs(90);
 
 // Whether this run started the app already.
 static STARTED: AtomicBool = AtomicBool::new(false);
+
+/// The file a run that starts the app leaves, for the others to wait for it:
+/// in a folder of the user's own (not the system's temporary folder, which
+/// is everyone's on Linux).
+fn start_marker() -> Option<PathBuf> {
+    dirs::runtime_dir()
+        .or_else(dirs::cache_dir)
+        .map(|folder| folder.join("magnetcut").join("agent-starting"))
+}
+
+/// Whether this run is to start the app: not if another left `marker` less
+/// than the time it may take ago. The marker's made afresh, never through a
+/// link, so two runs at once don't both start it.
+fn claim_start(marker: &Path) -> bool {
+    let recent = std::fs::symlink_metadata(marker)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|modified| modified.elapsed().ok())
+        .is_some_and(|age| age < START_TIMEOUT);
+    if recent {
+        return false;
+    }
+    let _ = std::fs::remove_file(marker);
+    if let Some(folder) = marker.parent() {
+        let mut builder = std::fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        let _ = builder.create(folder);
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    }
+    // One that can't be made (no such folder) still lets this run start it.
+    !matches!(options.open(marker), Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists)
+}
 
 /// Starts the app, unless this run or another (within the time it may take
 /// to start) did already: a call made while it starts, or while agent mode
@@ -30,16 +72,9 @@ fn start_app() -> Result<(), String> {
     if STARTED.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
-    let marker = std::env::temp_dir().join("magnetcut-agent-starting");
-    let recent = std::fs::metadata(&marker)
-        .and_then(|meta| meta.modified())
-        .ok()
-        .and_then(|modified| modified.elapsed().ok())
-        .is_some_and(|age| age < START_TIMEOUT);
-    if recent {
+    if start_marker().is_some_and(|marker| !claim_start(&marker)) {
         return Ok(());
     }
-    let _ = std::fs::write(&marker, b"");
     let exe = std::env::current_exe().map_err(|error| error.to_string())?;
     Command::new(exe)
         .stdin(Stdio::null())
@@ -69,7 +104,8 @@ impl Server {
     fn from_env() -> Result<Self, String> {
         let token = std::env::var("MAGNETCUT_TOKEN")
             .map_err(|_| "MAGNETCUT_TOKEN isn't set: an agent's token, from Settings, Agents")?;
-        let url = std::env::var("MAGNETCUT_URL").unwrap_or_else(|_| DEFAULT_URL.into());
+        let url =
+            std::env::var("MAGNETCUT_URL").unwrap_or_else(|_| super::mcp_url(super::DEFAULT_PORT));
         let rest = url
             .strip_prefix("http://")
             .ok_or("MAGNETCUT_URL is http://127.0.0.1:<port>/mcp")?;
@@ -166,16 +202,18 @@ impl Server {
 }
 
 /// MCP on standard input and output: each line a message, relayed; each
-/// message back a line. Requests in flight at once each have their thread.
+/// message back a line. Requests in flight at once each have their thread,
+/// let go once it's done.
 fn relay(server: Server) -> i32 {
     let server = Arc::new(server);
     let out = Arc::new(Mutex::new(std::io::stdout()));
-    let mut threads = Vec::new();
+    let mut threads: Vec<thread::JoinHandle<()>> = Vec::new();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         if line.trim().is_empty() {
             continue;
         }
+        threads.retain(|thread| !thread.is_finished());
         let (server, out) = (Arc::clone(&server), Arc::clone(&out));
         threads.push(thread::spawn(move || {
             let id = serde_json::from_str::<Value>(&line)
@@ -273,4 +311,46 @@ pub fn run(args: &[String]) -> Option<i32> {
             }
         },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{START_TIMEOUT, claim_start};
+    use std::time::SystemTime;
+
+    #[test]
+    fn one_run_starts_the_app_and_the_others_wait_for_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let marker = folder.path().join("magnetcut").join("agent-starting");
+        assert!(claim_start(&marker));
+        assert!(marker.is_file());
+        // Another run, while it starts.
+        assert!(!claim_start(&marker));
+        // One left long ago, by a start that failed: started again.
+        std::fs::File::options()
+            .write(true)
+            .open(&marker)
+            .unwrap()
+            .set_modified(SystemTime::now() - 2 * START_TIMEOUT)
+            .unwrap();
+        assert!(claim_start(&marker));
+        assert!(!claim_start(&marker));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_marker_is_never_written_through_a_link() {
+        let folder = tempfile::tempdir().unwrap();
+        let target = folder.path().join("target");
+        std::fs::write(&target, "mine").unwrap();
+        let marker = folder.path().join("agent-starting");
+        std::os::unix::fs::symlink(&target, &marker).unwrap();
+        claim_start(&marker);
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "mine");
+        let elsewhere = folder.path().join("elsewhere");
+        let dangling = folder.path().join("dangling");
+        std::os::unix::fs::symlink(&elsewhere, &dangling).unwrap();
+        claim_start(&dangling);
+        assert!(!elsewhere.exists());
+    }
 }

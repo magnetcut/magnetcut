@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::clients::Client;
+use crate::json_file;
 
 /// An agent allowed in: its name, and its token's hash.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -78,24 +79,15 @@ fn new_id() -> Result<String, String> {
 }
 
 impl Store {
-    /// The store at `path`; the default where there's none or it can't be read.
+    /// The store at `path`; the default where there's none, or where it
+    /// can't be read, which is then kept aside rather than written over.
     pub fn load(path: &Path) -> Self {
-        std::fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+        json_file::load(path)
     }
 
+    /// Written whole, then moved into place, for this user's eyes only.
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
-        }
-        let bytes = serde_json::to_vec_pretty(self).map_err(|error| error.to_string())?;
-        // Written whole, then moved into place: never half a file.
-        let partial = path.with_extension("json.partial");
-        std::fs::write(&partial, bytes).map_err(|error| error.to_string())?;
-        restrict(&partial);
-        std::fs::rename(&partial, path).map_err(|error| error.to_string())
+        json_file::save(path, self, true)
     }
 
     /// Adds an agent: its token, which isn't kept. `client`: one MagnetCut
@@ -139,16 +131,6 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 }
 
 /// Readable by the user only, where the system has such modes.
-fn restrict(path: &Path) {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
-    }
-    #[cfg(not(unix))]
-    let _ = path;
-}
-
 /// Where the store is kept.
 pub fn location(data: PathBuf) -> PathBuf {
     data.join("agents.json")

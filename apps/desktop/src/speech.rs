@@ -138,8 +138,9 @@ impl Speech {
         }
         let service = service(app);
         let key = blocking(move || keychain::read(&service, account)).await?;
-        lock(&self.keys).insert(account, key.clone());
-        Ok(key)
+        // A key saved while the keychain was read (it may have asked the
+        // user first) is newer than what was read: it stays.
+        Ok(lock(&self.keys).entry(account).or_insert(key).clone())
     }
 
     /// The key a request needs: an error that says so if there's none.

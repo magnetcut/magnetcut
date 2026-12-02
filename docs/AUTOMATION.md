@@ -32,16 +32,14 @@ as cheaply in tokens as the job allows. Nothing leaves the computer. What's buil
   (MCP's Streamable HTTP) at `http://127.0.0.1:<port>/mcp`, the port picked once and kept, in
   both editions. No second process and no bridge: the agent talks to the window that's open.
   Settings' Connect adds MagnetCut to Claude Code, Codex or OpenCode in one click (see Done);
-  for any other agent it gives the lines to paste, with the agent's token in them. For Claude Code:
-  ```
-  claude mcp add --transport http magnetcut http://127.0.0.1:47213/mcp \
-    --header "Authorization: Bearer mc_…"
-  ```
-  For Codex, `codex mcp add magnetcut --url http://127.0.0.1:47213/mcp
-  --bearer-token-env-var MAGNETCUT_TOKEN`, and the variable to set. If the app isn't running,
-  the agent opens it as it opens any app (`open -a MagnetCut`, or the binary). A `magnetcut --mcp`
-  mode, MCP on standard input and output, relaying to the app, comes in phase 4, for clients that
-  speak only that.
+  for any other agent it gives the settings to put in it, with the agent's token in them: the
+  app's own relay (`magnetcut --mcp`, the token in its environment) as an entry of
+  `mcpServers`, Codex's `config.toml` and OpenCode's `opencode.json` as Connect writes them,
+  or the address and the header for an agent that takes them as they are. Never a command
+  line: other users of the computer see its arguments while it runs (`ps`), and the shell's
+  history keeps them. If the app isn't running, the agent opens it as it opens any app (`open
+  -a MagnetCut`, or the binary). A `magnetcut --mcp` mode, MCP on standard input and output,
+  relaying to the app, comes in phase 4, for clients that speak only that.
 - **Authentication: a token for each agent.** Settings, Agents: Add, a name ("Claude Code on
   this Mac"), and MagnetCut shows a token once (32 random bytes, `mc_` and base64url), in the
   line to paste; it keeps only its SHA-256, in the app's own data, not the web view's. Each
@@ -183,8 +181,9 @@ as cheaply in tokens as the job allows. Nothing leaves the computer. What's buil
   can't be seen). Phases 1 to 3 have the window open; phase 4 finds what each system allows.
 - App Review and the server entitlement: a refusal keeps agent mode to the website's edition
   until it's answered.
-- A port taken by something else: the next free one while it's taken, not kept, so the lines
-  pasted work again once the kept one is free.
+- A port taken by something else: served on a free one while it's taken, but never kept, shown
+  or written into an agent's settings, so that what was pasted or connected works again once
+  the kept one is free. Settings says it's taken, and Connect waits until it isn't.
 - Windows, phase 4: an app built for the GUI has no console, but its standard input and output
   still work when given pipes, as MCP clients give them; to be checked on CI.
 - A model that edits badly does it fast: the dry run, one undo per batch, the revision, the user
@@ -304,10 +303,17 @@ as cheaply in tokens as the job allows. Nothing leaves the computer. What's buil
   from the login shell too. Disconnect takes it out the same ways (a file it can't read is left
   alone, with a message saying what to take out by hand), and the token goes whatever happens.
   Connect again replaces the token. Not in the App Store edition, whose sandbox
-  runs no other program: there Other agents gives the lines to paste, OpenCode's now too. The
-  plugin installs from GitHub, so it works once this is on `main`; until then
-  MAGNETCUT_PLUGIN_MARKETPLACE names a checkout. Tried by hand on a Mac with Claude Code 2.1.329,
-  Codex 0.170 and OpenCode 1.19.5, each pointed at a folder of its own (`try_clients` in
+  runs no other program: there Other agents gives the settings to put in each agent. The
+  plugin is the app's own version: the marketplace and the plugin are among the app's
+  resources (`claude-plugin`), copied to its data folder at each Connect and added from there,
+  as Claude Code reads a folder's plugin from it each time it starts and drops the plugin once
+  the folder's gone (the app moved, run by macOS from a random folder until it's in
+  Applications, an AppImage mounted somewhere new). The marketplace an earlier version added
+  from GitHub is removed first, and with it the plugin it installed (tried with Claude Code
+  2.1.333 in a folder of its own: the plugin then came from the copy, configured, and the
+  clone was gone; Disconnect left no marketplace or server). MAGNETCUT_PLUGIN_MARKETPLACE
+  names another (a checkout, or a repository) to try. Tried by hand on a Mac with Claude Code
+  2.1.329, Codex 0.170 and OpenCode 1.19.5, each pointed at a folder of its own (`try_clients` in
   `clients.rs`, ignored by default): all three connected, Claude Code's and OpenCode's servers
   reported connected to the app (its test token), the relay Codex starts listed the eleven
   tools, and Disconnect left none of them with MagnetCut, Codex's file as it was before. Run
@@ -316,6 +322,23 @@ as cheaply in tokens as the job allows. Nothing leaves the computer. What's buil
   while they connected, held the token. `claude plugin validate . --strict`
   passes for the marketplace and the plugin. Settings is now a page at a time (General, Agents,
   Voices, Privacy), and Agents says what it's for and what to do even while it's off.
+
+- After a review. The server answers 64 connections at once and turns the rest away (503); a
+  request's line and headers must be in within 10 seconds, however slowly they come, while an
+  agent's body may take its time; and the listener pauses a moment when it can't take a
+  connection (out of file descriptors) rather than spin. A project file an agent names is read
+  or written by Rust only if its name ends in `.magnetcut` and it's a file (not a pipe or a
+  device, which aren't waited on), 256 MB at most, off the async runtime; an export goes only to
+  a name the editor writes (.mp4, .mov, .mkv, .webm), the same extension in the App Store
+  edition's dialog. Settings no longer names a stand-in port (see Risks). The command line's
+  note that it's starting the app is in the user's own folder (the runtime folder, or the
+  cache), made afresh and never through a link. The test token and port work only in a build
+  for debugging, which is what the probe builds. In the App Store edition, a folder taken out
+  is closed (`stopAccessingSecurityScopedResource`), and one the sandbox still allows because
+  it was picked since the app started is asked for, as any path outside the folders is. Tested
+  in code: the cap, the slow head and the late body, the lock order of Settings against
+  switching on, the stand-in port, the files refused (a pipe among them), the marker, the
+  plugin copied, and the plugin's default address against the app's.
 
 What's left of step 12: Claude Code trying it by hand, and the tokens it took written here; the
 App Store build tried with an agent; and Connect tried on Windows and Linux.

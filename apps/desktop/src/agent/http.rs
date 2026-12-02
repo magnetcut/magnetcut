@@ -11,7 +11,12 @@ use std::time::{Duration, Instant};
 const MAX_HEAD: usize = 16 * 1024;
 const MAX_BODY: usize = 16 * 1024 * 1024;
 
-// How long a client may take to send its request.
+// How long a client may take to send its request's line and headers, in
+// all: until they're in, it isn't known to be one of the user's agents, and
+// one that sends a byte now and then would hold its connection for ever.
+const HEAD_TIMEOUT: Duration = Duration::from_secs(10);
+
+// How long each read of an agent's request body may wait.
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 
 // What's let in, and for how long, of a request refused before its body was
@@ -46,13 +51,42 @@ pub enum Refusal {
     Status(u16, &'static str),
 }
 
+/// A connection, read by a deadline while its head comes in, then, for its
+/// body, a read at a time.
+pub struct Timed<'a> {
+    stream: &'a TcpStream,
+    deadline: Option<Instant>,
+}
+
+impl Read for Timed<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        if let Some(deadline) = self.deadline {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(std::io::ErrorKind::TimedOut.into());
+            }
+            self.stream.set_read_timeout(Some(left))?;
+        }
+        let mut stream = self.stream;
+        stream.read(buffer)
+    }
+}
+
+/// What a request is read from.
+pub type Reader<'a> = BufReader<Timed<'a>>;
+
 /// Reads a request's line and headers from `stream`: the request, its body
 /// still to be read from the reader given back (`read_body`).
-pub fn read_head(stream: &TcpStream) -> Result<(Request, BufReader<&TcpStream>), Refusal> {
-    stream
-        .set_read_timeout(Some(READ_TIMEOUT))
-        .map_err(|_| Refusal::Gone)?;
-    let mut reader = BufReader::new(stream);
+pub fn read_head(stream: &TcpStream) -> Result<(Request, Reader<'_>), Refusal> {
+    read_head_by(stream, Instant::now() + HEAD_TIMEOUT)
+}
+
+/// `read_head`, the line and headers in by `deadline`.
+fn read_head_by(stream: &TcpStream, deadline: Instant) -> Result<(Request, Reader<'_>), Refusal> {
+    let mut reader = BufReader::new(Timed {
+        stream,
+        deadline: Some(deadline),
+    });
     let mut head = 0usize;
     let mut line = String::new();
     let mut read_line = |line: &mut String| -> Result<(), Refusal> {
@@ -99,11 +133,14 @@ pub fn read_head(stream: &TcpStream) -> Result<(Request, BufReader<&TcpStream>),
 }
 
 /// The body of `request`, whose head `reader` read: as long as its
-/// Content-Length says.
-pub fn read_body(
-    reader: &mut BufReader<&TcpStream>,
-    request: &Request,
-) -> Result<Vec<u8>, Refusal> {
+/// Content-Length says, each read waiting up to READ_TIMEOUT.
+pub fn read_body(reader: &mut Reader<'_>, request: &Request) -> Result<Vec<u8>, Refusal> {
+    let timed = reader.get_mut();
+    timed.deadline = None;
+    timed
+        .stream
+        .set_read_timeout(Some(READ_TIMEOUT))
+        .map_err(|_| Refusal::Gone)?;
     if request
         .header("Transfer-Encoding")
         .is_some_and(|value| !value.eq_ignore_ascii_case("identity"))
@@ -167,6 +204,20 @@ pub fn refuse(stream: &TcpStream, status: u16, reason: &str, extra: &[(&str, &st
     }
 }
 
+/// Turns a connection away at once, unread, as too many are being answered:
+/// 503. Sent from the listener's thread, so it never waits on the client.
+pub fn busy(stream: &TcpStream) {
+    let _ = stream.set_nonblocking(true);
+    respond(
+        stream,
+        503,
+        "Service Unavailable",
+        &[("Retry-After", "1")],
+        None,
+        b"",
+    );
+}
+
 /// A reply of server-sent events: its head, after which each `event` is sent
 /// as it comes, until the connection closes.
 pub fn start_events(mut stream: &TcpStream) -> std::io::Result<()> {
@@ -184,17 +235,25 @@ pub fn event(mut stream: &TcpStream, message: &serde_json::Value) -> std::io::Re
 
 #[cfg(test)]
 mod tests {
-    use super::{Refusal, read_body, read_head};
+    use super::{Refusal, read_body, read_head, read_head_by};
     use std::io::Write;
     use std::net::{TcpListener, TcpStream};
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    /// A client connected to a server: both ends.
+    fn connected() -> (TcpStream, TcpStream) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (server, _) = listener.accept().unwrap();
+        (client, server)
+    }
 
     /// What `read_request` makes of `raw`, sent by a client.
     fn read(raw: &[u8]) -> Result<super::Request, Refusal> {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (mut client, server) = connected();
         client.write_all(raw).unwrap();
         client.shutdown(std::net::Shutdown::Write).unwrap();
-        let (server, _) = listener.accept().unwrap();
         let (mut request, mut reader) = read_head(&server)?;
         request.body = read_body(&mut reader, &request)?;
         Ok(request)
@@ -232,5 +291,42 @@ mod tests {
             read(b"nonsense\r\n\r\n"),
             Err(Refusal::Status(400, _))
         ));
+    }
+
+    #[test]
+    fn gives_up_on_a_head_sent_a_byte_at_a_time() {
+        let (mut client, server) = connected();
+        // Each byte well within the time a read may wait.
+        let dripping = thread::spawn(move || {
+            for byte in b"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:9\r\n" {
+                if client.write_all(&[*byte]).is_err() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(50));
+            }
+        });
+        let started = Instant::now();
+        let read = read_head_by(&server, started + Duration::from_millis(300));
+        assert!(matches!(read, Err(Refusal::Gone)));
+        assert!(started.elapsed() < Duration::from_secs(1));
+        drop(server);
+        dripping.join().unwrap();
+    }
+
+    #[test]
+    fn an_agents_body_isnt_held_to_the_heads_deadline() {
+        let (mut client, server) = connected();
+        client
+            .write_all(b"POST /mcp HTTP/1.1\r\nContent-Length: 5\r\n\r\n")
+            .unwrap();
+        let (request, mut reader) =
+            read_head_by(&server, Instant::now() + Duration::from_millis(200)).unwrap();
+        let late = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(400));
+            client.write_all(b"hello").unwrap();
+            client
+        });
+        assert_eq!(read_body(&mut reader, &request).unwrap(), b"hello");
+        late.join().unwrap();
     }
 }

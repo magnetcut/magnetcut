@@ -1,13 +1,14 @@
 // Settings, Agents, Connect (docs/AUTOMATION.md): MagnetCut adds itself to
 // Claude Code, Codex or OpenCode, each with a token of its own, and Disconnect
-// takes it out. Claude Code gets the MagnetCut plugin from this repository's
-// marketplace (plugins/magnetcut: the MCP server and a skill) by its own
-// command line, the token on standard input. Codex (which starts `magnetcut
-// --mcp`) and OpenCode (which reaches the server by HTTP) have their settings
-// edited instead, the user's comments kept: their commands take the token as
-// an argument, which other users of the computer can see, and OpenCode's
-// writes to a project's settings in the folder it runs in, if there's one.
-// Not in the App Store edition, whose sandbox runs no other program.
+// takes it out. Claude Code gets the MagnetCut plugin (plugins/magnetcut: the
+// MCP server and a skill) from the copy of this repository's marketplace the
+// app was built with, by its own command line, the token on standard input.
+// Codex (which starts `magnetcut --mcp`) and OpenCode (which reaches the
+// server by HTTP) have their settings edited instead, the user's comments
+// kept: their commands take the token as an argument, which other users of
+// the computer can see, and OpenCode's writes to a project's settings in the
+// folder it runs in, if there's one. Not in the App Store edition, whose
+// sandbox runs no other program.
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -25,17 +26,21 @@ use jsonc_parser::json;
 use serde::{Deserialize, Serialize};
 use toml_edit::{Array, DocumentMut, Item, Table, value};
 
-/// The marketplace Claude Code installs the plugin from: this repository, on
-/// GitHub. MAGNETCUT_PLUGIN_MARKETPLACE names another (a folder, to try the
-/// plugin before it's pushed).
-const MARKETPLACE: &str = "magnetcut/magnetcut";
+/// The folder among the app's resources that holds the marketplace Claude
+/// Code installs the plugin from, as this repository has it
+/// (.claude-plugin/marketplace.json, and the plugin in plugins/magnetcut):
+/// the plugin of the app's own version, not whatever GitHub has.
+pub const PLUGIN_FOLDER: &str = "claude-plugin";
+/// Another marketplace (a folder, or a repository on GitHub), to try the
+/// plugin before it's in a build.
 const MARKETPLACE_ENV: &str = "MAGNETCUT_PLUGIN_MARKETPLACE";
 /// The marketplace's name, in its marketplace.json.
 const MARKETPLACE_NAME: &str = "magnetcut";
 const PLUGIN: &str = "magnetcut@magnetcut";
 /// The server's name in each agent's settings.
 const SERVER: &str = "magnetcut";
-/// How long one of Claude Code's commands may take: it clones the marketplace.
+/// How long one of Claude Code's commands may take: one may clone a
+/// marketplace from GitHub.
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
 /// How long the login shell may take to say its environment.
 #[cfg(unix)]
@@ -101,14 +106,31 @@ pub fn detect() -> Vec<ClientView> {
         .collect()
 }
 
+/// The Claude Code plugin the app was built with: among its resources, and
+/// where it's copied for Claude Code to read.
+pub struct Plugin {
+    pub bundled: PathBuf,
+    pub copy: PathBuf,
+}
+
 /// Adds MagnetCut to `client`, with `token`: `url` the server's, `program`
-/// this app's, for `--mcp`. Says why not if it can't.
-pub fn connect(client: Client, url: &str, token: &str, program: &Path) -> Result<(), String> {
+/// this app's, for `--mcp`, `plugin` the app's own, for Claude Code. Says why
+/// not if it can't.
+pub fn connect(
+    client: Client,
+    url: &str,
+    token: &str,
+    program: &Path,
+    plugin: Option<&Plugin>,
+) -> Result<(), String> {
     let found = find(client.program())
         .ok_or_else(|| format!("{} isn't installed on this computer", client.name()))?;
     match client {
         Client::ClaudeCode => {
-            let marketplace = std::env::var(MARKETPLACE_ENV).unwrap_or_else(|_| MARKETPLACE.into());
+            let marketplace = match std::env::var(MARKETPLACE_ENV) {
+                Ok(marketplace) => marketplace,
+                Err(_) => copy_plugin(plugin.ok_or(NO_PLUGIN)?)?,
+            };
             run_claude(&found, &claude_connect_steps(url, token, &marketplace))
         }
         Client::Codex => connect_codex(program, url, token),
@@ -169,15 +191,18 @@ fn tidy(args: &[&str]) -> Step {
     }
 }
 
-/// The commands that give Claude Code the plugin, with MagnetCut's address and
-/// the token.
+/// The commands that give Claude Code the plugin, from `marketplace`, with
+/// MagnetCut's address and the token.
 fn claude_connect_steps(url: &str, token: &str, marketplace: &str) -> Vec<Step> {
     vec![
         // An entry pasted from Settings before: the plugin's now.
         tidy(&["mcp", "remove", SERVER, "--scope", "user"]),
-        tidy(&["plugin", "marketplace", "add", marketplace]),
-        tidy(&["plugin", "marketplace", "update", MARKETPLACE_NAME]),
         tidy(&["plugin", "uninstall", PLUGIN, "--scope", "user"]),
+        // The marketplace added before, from GitHub (as earlier versions
+        // did) or another version's copy, and what it installed: added
+        // afresh from this one.
+        tidy(&["plugin", "marketplace", "remove", MARKETPLACE_NAME]),
+        step(&["plugin", "marketplace", "add", marketplace]),
         step(&["plugin", "install", PLUGIN, "--scope", "user"]),
         // The token on standard input, not where other programs see it.
         Step {
@@ -190,7 +215,64 @@ fn claude_connect_steps(url: &str, token: &str, marketplace: &str) -> Vec<Step> 
 }
 
 fn claude_disconnect_steps() -> Vec<Step> {
-    vec![step(&["plugin", "uninstall", PLUGIN, "--scope", "user"])]
+    vec![
+        step(&["plugin", "uninstall", PLUGIN, "--scope", "user"]),
+        tidy(&["plugin", "marketplace", "remove", MARKETPLACE_NAME]),
+    ]
+}
+
+const NO_PLUGIN: &str = "This copy of MagnetCut has no Claude Code plugin in it";
+
+/// Copies the plugin the app was built with to where Claude Code is to read
+/// it, in place of a copy made before, and says where. Claude Code reads a
+/// folder's plugin from there each time it starts, and loses it once the
+/// folder's gone, so not from inside the app, which moves: dragged
+/// elsewhere, run by macOS from a random folder until it's in Applications,
+/// an AppImage mounted somewhere new each time.
+fn copy_plugin(plugin: &Plugin) -> Result<String, String> {
+    if !plugin
+        .bundled
+        .join(".claude-plugin")
+        .join("marketplace.json")
+        .is_file()
+    {
+        return Err(NO_PLUGIN.into());
+    }
+    let failed = |error: std::io::Error| format!("Couldn't copy the Claude Code plugin: {error}");
+    let partial = plugin.copy.with_extension("partial");
+    match std::fs::remove_dir_all(&partial) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(failed(error)),
+        _ => {}
+    }
+    copy_folder(&plugin.bundled, &partial).map_err(failed)?;
+    match std::fs::remove_dir_all(&plugin.copy) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(failed(error)),
+        _ => {}
+    }
+    std::fs::rename(&partial, &plugin.copy).map_err(failed)?;
+    plugin
+        .copy
+        .to_str()
+        .map(str::to_owned)
+        .ok_or_else(|| "not a UTF-8 path".into())
+}
+
+/// A folder's files and folders, copied into `to` (made, only its owner's),
+/// each file new: not with the permissions it had inside the app, which may
+/// be read-only.
+fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+    make_folder(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let target = to.join(entry.file_name());
+        if kind.is_dir() {
+            copy_folder(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            std::fs::write(&target, std::fs::read(entry.path())?)?;
+        }
+    }
+    Ok(())
 }
 
 /// Runs Claude Code's commands, in order, from a folder of no project's that
@@ -794,12 +876,27 @@ mod tests {
 
     #[test]
     fn claude_code_gets_the_plugin_with_its_token_on_standard_input() {
-        let steps = claude_connect_steps(URL, "mc_secret", MARKETPLACE);
-        let install = steps
-            .iter()
-            .position(|step| step.args[..2] == ["plugin", "install"])
-            .unwrap();
+        let steps = claude_connect_steps(URL, "mc_secret", "/app/claude-plugin");
+        let position = |args: &[&str]| {
+            steps
+                .iter()
+                .position(|step| step.args.iter().zip(args).all(|(arg, of)| arg == of))
+                .unwrap()
+        };
+        // The marketplace added before, from GitHub, goes first, then this
+        // one's added and the plugin installed from it.
+        let removed = position(&["plugin", "marketplace", "remove"]);
+        let added = position(&["plugin", "marketplace", "add", "/app/claude-plugin"]);
+        let install = position(&["plugin", "install"]);
+        assert!(removed < added && added < install);
+        assert!(steps[removed].may_fail);
+        assert!(!steps[added].may_fail);
         assert!(!steps[install].may_fail);
+        assert!(
+            steps
+                .iter()
+                .all(|step| !step.args.contains(&"update".to_owned()))
+        );
         let configure = steps.last().unwrap();
         assert_eq!(
             configure.args,
@@ -889,9 +986,71 @@ mod tests {
         );
     }
 
+    /// The plugin as the app has it among its resources (tauri.conf.json's
+    /// bundle.resources), made from this checkout.
+    fn bundled_plugin(folder: &Path) -> PathBuf {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let bundled = folder.join(PLUGIN_FOLDER);
+        make_folder(&bundled.join(".claude-plugin")).unwrap();
+        std::fs::copy(
+            root.join(".claude-plugin/marketplace.json"),
+            bundled.join(".claude-plugin/marketplace.json"),
+        )
+        .unwrap();
+        copy_folder(
+            &root.join("plugins/magnetcut"),
+            &bundled.join("plugins/magnetcut"),
+        )
+        .unwrap();
+        bundled
+    }
+
+    #[test]
+    fn the_plugin_is_copied_out_of_the_app_in_place_of_the_last_copy() {
+        let folder = tempfile::tempdir().unwrap();
+        let plugin = Plugin {
+            bundled: bundled_plugin(folder.path()),
+            copy: folder.path().join("data").join(PLUGIN_FOLDER),
+        };
+        // Left by an older version.
+        make_folder(&plugin.copy.join("plugins/old")).unwrap();
+        let copied = PathBuf::from(copy_plugin(&plugin).unwrap());
+        assert_eq!(copied, plugin.copy);
+        assert!(!copied.join("plugins/old").exists());
+        let marketplace: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(copied.join(".claude-plugin/marketplace.json")).unwrap(),
+        )
+        .unwrap();
+        // Where the marketplace says the plugin is.
+        let source = marketplace["plugins"][0]["source"].as_str().unwrap();
+        assert!(
+            copied
+                .join(source)
+                .join(".claude-plugin/plugin.json")
+                .is_file()
+        );
+        assert!(copied.join(source).join(".mcp.json").is_file());
+        assert!(
+            copied
+                .join(source)
+                .join("skills/magnetcut/SKILL.md")
+                .is_file()
+        );
+        // Again, over itself.
+        copy_plugin(&plugin).unwrap();
+        assert!(!plugin.copy.with_extension("partial").exists());
+
+        let without = Plugin {
+            bundled: folder.path().join("nothing"),
+            copy: folder.path().join("other"),
+        };
+        assert_eq!(copy_plugin(&without), Err(NO_PLUGIN.to_owned()));
+    }
+
     /// By hand, against the agents installed, each pointed at a folder of
-    /// its own (CLAUDE_CONFIG_DIR, CODEX_HOME, XDG_CONFIG_HOME) and the
-    /// plugin at this checkout (MAGNETCUT_PLUGIN_MARKETPLACE): connects with
+    /// its own (CLAUDE_CONFIG_DIR, CODEX_HOME, XDG_CONFIG_HOME), the plugin
+    /// copied as the app copies it from its resources (or, with
+    /// MAGNETCUT_PLUGIN_MARKETPLACE, from there): connects with
     /// MAGNETCUT_TRY_URL and MAGNETCUT_TRY_TOKEN, or disconnects with
     /// MAGNETCUT_TRY_DISCONNECT. `cargo test -p magnetcut try_clients --
     /// --ignored --nocapture`.
@@ -902,11 +1061,18 @@ mod tests {
         let url = std::env::var("MAGNETCUT_TRY_URL").unwrap_or_default();
         let token = std::env::var("MAGNETCUT_TRY_TOKEN").unwrap_or_default();
         let program = std::env::current_exe().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let plugin = Plugin {
+            bundled: bundled_plugin(folder.path()),
+            copy: std::env::temp_dir()
+                .join("magnetcut-try-clients")
+                .join(PLUGIN_FOLDER),
+        };
         for client in Client::ALL {
             let result = if disconnecting {
                 disconnect(client)
             } else {
-                connect(client, &url, &token, &program)
+                connect(client, &url, &token, &program, Some(&plugin))
             };
             println!("{}: {result:?}", client.name());
             assert!(result.is_ok());

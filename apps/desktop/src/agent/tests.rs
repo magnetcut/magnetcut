@@ -3,9 +3,11 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -278,10 +280,17 @@ fn a_project_files_media_open_with_it() {
         )
         .unwrap();
     editor.calls.recv().unwrap();
-    assert!(!agents.0.named(number, "/films/beach.mp4"));
-    let text = r#"{ "magnetcut": 1, "project": {}, "media": [{ "id": "m1", "path": "/films/beach.mp4" }] }"#;
-    agents.0.allow(number, super::media_paths(text));
-    assert!(agents.0.named(number, "/films/beach.mp4"));
+    let beach = if cfg!(windows) {
+        r"C:\films\beach.mp4"
+    } else {
+        "/films/beach.mp4"
+    };
+    assert!(!agents.0.named(number, beach));
+    let text = json!({ "magnetcut": 1, "project": {}, "media": [{ "id": "m1", "path": beach }] });
+    agents
+        .0
+        .allow(number, super::media_paths(&text.to_string()));
+    assert!(agents.0.named(number, beach));
     assert!(!agents.0.named(number, "/films/other.mp4"));
 }
 
@@ -444,7 +453,7 @@ fn a_call_that_timed_out_is_dropped_by_the_editor() {
 }
 
 #[test]
-fn a_port_taken_is_stood_in_for_but_not_kept() {
+fn a_port_taken_is_stood_in_for_but_not_kept_shown_or_connected_to() {
     let taken = TcpListener::bind("127.0.0.1:0").unwrap();
     let kept = taken.local_addr().unwrap().port();
     let (agents, _) = agents_on(kept);
@@ -452,4 +461,164 @@ fn a_port_taken_is_stood_in_for_but_not_kept() {
     assert_ne!(port, kept);
     assert_eq!(lock(&agents.0.store).port, kept);
     assert_eq!(super::tokens::Store::load(&agents.0.store_path).port, 0);
+    // Settings says the kept one's taken, and names no other.
+    let settings = agents.settings();
+    assert!(settings.running && settings.port_taken);
+    assert_eq!(settings.port, kept);
+    assert_eq!(settings.url, super::mcp_url(kept));
+    // Connect writes nothing anywhere.
+    let refused = agents.0.connect_url().unwrap_err();
+    assert!(refused.contains(&kept.to_string()), "{refused}");
+    assert!(!refused.contains(&port.to_string()), "{refused}");
+}
+
+#[test]
+fn connect_gives_the_kept_port_while_its_served_on() {
+    let (agents, _, port, _) = serving();
+    assert_eq!(agents.0.connect_url(), Ok(super::mcp_url(port)));
+    let settings = agents.settings();
+    assert!(settings.running && !settings.port_taken);
+    assert_eq!(settings.url, format!("http://127.0.0.1:{port}/mcp"));
+    agents.0.stop();
+    assert!(agents.0.connect_url().is_err());
+}
+
+#[test]
+fn settings_never_hold_the_store_while_waiting_for_the_server() {
+    let (agents, _) = agents_on(free_port());
+    let agents = std::sync::Arc::new(agents);
+    // Held as `start` holds it, which then takes the store's.
+    let server = lock(&agents.0.server);
+    let reading = {
+        let agents = std::sync::Arc::clone(&agents);
+        thread::spawn(move || {
+            agents.settings();
+        })
+    };
+    thread::sleep(Duration::from_millis(200));
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while agents.0.store.try_lock().is_err() {
+        assert!(
+            Instant::now() < deadline,
+            "Settings held the store while waiting for the server"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+    drop(server);
+    reading.join().unwrap();
+}
+
+#[test]
+fn connections_past_the_limit_are_turned_away_until_others_end() {
+    let (agents, _) = agents_on(free_port());
+    let token = lock(&agents.0.store).add("Test agent", None).unwrap().1;
+    let port = agents.0.serve(2).unwrap();
+    *lock(&agents.0.tools) = Some(json!([]));
+    // Two that say nothing hold both places, until their time runs out.
+    let quiet: Vec<TcpStream> = (0..2)
+        .map(|_| TcpStream::connect(("127.0.0.1", port)).unwrap())
+        .collect();
+    let mut third = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let mut reply = String::new();
+    third.read_to_string(&mut reply).unwrap();
+    assert!(reply.starts_with("HTTP/1.1 503"), "{reply}");
+    // Once they go, their places are given back.
+    drop(quiet);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while agents.0.connections.load(Ordering::Acquire) > 0 {
+        assert!(Instant::now() < deadline, "the places weren't given back");
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(post(port, Some(&token), "", &initialize()).0, 200);
+}
+
+#[test]
+fn folders_taken_out_are_asked_for_even_if_the_sandbox_still_allows_them() {
+    let (agents, _) = agents_on(free_port());
+    lock(&agents.0.store).folders = vec![super::tokens::Folder {
+        path: "/films".into(),
+        bookmark: None,
+    }];
+    lock(&agents.0.withdrawn).push("/films/trip".into());
+    // Still allowed, in a folder that's still there.
+    assert!(!agents.0.withdrawn(Path::new("/films/trip/beach.mp4")));
+    lock(&agents.0.store).folders.clear();
+    assert!(agents.0.withdrawn(Path::new("/films/trip/beach.mp4")));
+    assert!(agents.0.withdrawn(Path::new("/films/trip")));
+    assert!(!agents.0.withdrawn(Path::new("/films/tripod/beach.mp4")));
+    assert!(!agents.0.withdrawn(Path::new("/films/other.mp4")));
+}
+
+#[test]
+fn agents_read_and_write_only_project_files_and_export_only_films() {
+    use super::{export_format, need_project_file, read_project_file, write_project_file};
+    assert_eq!(
+        export_format(Path::new("/films/trip.MP4")),
+        Ok("mp4".into())
+    );
+    assert_eq!(
+        export_format(Path::new("/films/trip.webm")),
+        Ok("webm".into())
+    );
+    for path in ["/films/trip.txt", "/films/trip", "/Users/me/.zshrc"] {
+        let refused = export_format(Path::new(path)).unwrap_err();
+        assert!(refused.contains(".mp4, .mov, .mkv, .webm"), "{refused}");
+    }
+    assert!(need_project_file(Path::new("/films/Trip.MagnetCut")).is_ok());
+    assert!(need_project_file(Path::new("/films/trip.json")).is_err());
+    assert!(need_project_file(Path::new("/films/magnetcut")).is_err());
+
+    let folder = tempfile::tempdir().unwrap();
+    let project = folder.path().join("trip.magnetcut");
+    write_project_file(&project, "{ \"magnetcut\": 1 }").unwrap();
+    assert_eq!(read_project_file(&project).unwrap(), "{ \"magnetcut\": 1 }");
+    // A folder, and one too big for any project (sparse: it takes no room).
+    let not_a_file = folder.path().join("folder.magnetcut");
+    std::fs::create_dir(&not_a_file).unwrap();
+    assert!(
+        read_project_file(&not_a_file)
+            .unwrap_err()
+            .contains("isn't a file")
+    );
+    let huge = folder.path().join("huge.magnetcut");
+    std::fs::File::create(&huge)
+        .unwrap()
+        .set_len(super::MAX_PROJECT + 1)
+        .unwrap();
+    assert!(read_project_file(&huge).unwrap_err().contains("too big"));
+    assert!(read_project_file(&folder.path().join("none.magnetcut")).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_pipe_named_like_a_project_isnt_waited_on() {
+    use super::{read_project_file, write_project_file};
+    use std::os::unix::ffi::OsStrExt;
+    let folder = tempfile::tempdir().unwrap();
+    let pipe = folder.path().join("pipe.magnetcut");
+    let name = std::ffi::CString::new(pipe.as_os_str().as_bytes()).unwrap();
+    assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+    // No one at the other end: refused at once, not read or written for ever.
+    let started = Instant::now();
+    assert!(
+        read_project_file(&pipe)
+            .unwrap_err()
+            .contains("isn't a file")
+    );
+    assert!(write_project_file(&pipe, "{}").is_err());
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+/// The plugin's own default for the address, which JSON can't take from
+/// here: the port the app serves on first.
+#[test]
+fn the_plugins_default_address_is_the_apps() {
+    let plugin: Value = serde_json::from_str(include_str!(
+        "../../../../plugins/magnetcut/.claude-plugin/plugin.json"
+    ))
+    .unwrap();
+    assert_eq!(
+        plugin["userConfig"]["magnetcut_url"]["default"],
+        super::mcp_url(super::DEFAULT_PORT)
+    );
 }

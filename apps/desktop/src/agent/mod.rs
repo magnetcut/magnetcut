@@ -10,13 +10,13 @@ pub mod cli;
 pub mod clients;
 mod http;
 mod mcp;
-mod scope;
 mod tokens;
 
 use std::collections::HashMap;
+use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
@@ -27,10 +27,12 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_dialog::DialogExt;
 
+use crate::bookmarks;
+use crate::dialog;
 use crate::export::Exports;
 use crate::media::{DiskFileInfo, MediaFiles};
+use crate::project_file;
 use tokens::Store;
 
 /// What a call's editor side sends back: progress, then the result.
@@ -91,10 +93,19 @@ pub struct Shared {
     store_path: PathBuf,
     store: Mutex<Store>,
     server: Mutex<Option<Server>>,
+    /// The connections being answered, whichever server took them.
+    connections: Arc<AtomicUsize>,
     tools: Mutex<Option<Value>>,
     tools_ready: Condvar,
     calls: Mutex<HashMap<u64, Call>>,
     next_call: AtomicU64,
+    /// The folders granted that their bookmarks opened, by their path in the
+    /// store: closed again when the user takes one out.
+    opened: Mutex<HashMap<String, bookmarks::Access>>,
+    /// Folders the user took out since the app started. The sandbox may still
+    /// let the app in (one picked since it started stays open until it
+    /// quits), but an agent is asked for what's in them.
+    withdrawn: Mutex<Vec<PathBuf>>,
     editor: Editor,
     version: String,
 }
@@ -105,6 +116,37 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 // The port served on first, if it's free: the command line's default.
 const DEFAULT_PORT: u16 = 47213;
+
+/// Where MCP is served on `port`: what agents are given, and the command
+/// line's MAGNETCUT_URL.
+fn mcp_url(port: u16) -> String {
+    format!("http://127.0.0.1:{port}/mcp")
+}
+
+/// The port agents are given: the one kept, or the default until one is.
+fn wanted_port(kept: u16) -> u16 {
+    if kept == 0 { DEFAULT_PORT } else { kept }
+}
+
+/// Why agents can't reach MagnetCut while another program has its port.
+fn port_taken(port: u16) -> String {
+    format!(
+        "Another program has port {port}, where agents reach MagnetCut: quit it, then switch \
+         Let agents use MagnetCut off and on again"
+    )
+}
+
+/// The App Store edition, whose sandbox lets the app reach only what the
+/// user gave it, and run no other program.
+const SANDBOXED: bool = !cfg!(feature = "updater");
+
+// How many connections are answered at once: a tool call and its progress
+// last as long as an export, so plenty. Past that, 503.
+const MAX_CONNECTIONS: usize = 64;
+
+// How long the listener waits after failing to take a connection (out of
+// file descriptors, say) before it tries again, rather than spin.
+const ACCEPT_PAUSE: Duration = Duration::from_millis(100);
 
 // How often an agent's last use is written down.
 const LAST_USED_EVERY: u64 = 60;
@@ -315,9 +357,15 @@ impl Shared {
         }
     }
 
-    /// Serves, on the port kept (or, while that's taken, on another free one,
-    /// not kept: the lines pasted name the one kept).
+    /// Serves, on the port kept (or, while another program has it, on a free
+    /// one, which is never kept, shown or written into an agent's settings:
+    /// Settings says the kept one is taken).
     fn start(self: &Arc<Self>) -> Result<u16, String> {
+        self.serve(MAX_CONNECTIONS)
+    }
+
+    /// `start`, answering at most `limit` connections at once.
+    fn serve(self: &Arc<Self>, limit: usize) -> Result<u16, String> {
         let mut server = lock(&self.server);
         if let Some(running) = server.as_ref() {
             return Ok(running.port);
@@ -325,7 +373,7 @@ impl Shared {
         let kept = lock(&self.store).port;
         // The port the command line's MAGNETCUT_URL takes by default, unless
         // another was kept.
-        let wanted = if kept == 0 { DEFAULT_PORT } else { kept };
+        let wanted = wanted_port(kept);
         let listener = TcpListener::bind(("127.0.0.1", wanted))
             .or_else(|_| TcpListener::bind(("127.0.0.1", 0)))
             .map_err(|error| format!("Couldn't serve agents: {error}"))?;
@@ -348,11 +396,21 @@ impl Shared {
                     if stopping.load(Ordering::Relaxed) {
                         break;
                     }
-                    let Ok(stream) = stream else { continue };
+                    let Ok(stream) = stream else {
+                        thread::sleep(ACCEPT_PAUSE);
+                        continue;
+                    };
+                    let Some(slot) = Slot::take(&shared.connections, limit) else {
+                        http::busy(&stream);
+                        continue;
+                    };
                     let shared = Arc::clone(&shared);
                     let _ = thread::Builder::new()
                         .name("agent request".into())
-                        .spawn(move || mcp::handle(&shared, &stream, port));
+                        .spawn(move || {
+                            mcp::handle(&shared, &stream, port);
+                            drop(slot);
+                        });
                 }
             })
             .map_err(|error| error.to_string())?;
@@ -381,6 +439,54 @@ impl Shared {
     fn running_port(&self) -> Option<u16> {
         lock(&self.server).as_ref().map(|server| server.port)
     }
+
+    /// The address Connect writes into an agent's settings: the kept port's,
+    /// while it's served on. Never a stand-in's, which is gone at the next
+    /// launch.
+    fn connect_url(&self) -> Result<String, String> {
+        let running = self
+            .running_port()
+            .ok_or("Let agents use MagnetCut first")?;
+        let wanted = wanted_port(lock(&self.store).port);
+        if running != wanted {
+            return Err(port_taken(wanted));
+        }
+        Ok(mcp_url(wanted))
+    }
+
+    /// Whether `path` is in a folder the user took out since the app started,
+    /// and in none they still allow.
+    fn withdrawn(&self, path: &Path) -> bool {
+        let taken_out = lock(&self.withdrawn)
+            .iter()
+            .any(|folder| path.starts_with(folder));
+        taken_out
+            && !lock(&self.store)
+                .folders
+                .iter()
+                .any(|folder| path.starts_with(&folder.path))
+    }
+}
+
+/// One of the connections answered at once, given back when it's dropped.
+struct Slot(Arc<AtomicUsize>);
+
+impl Slot {
+    /// A place among `limit`, if one's free.
+    fn take(count: &Arc<AtomicUsize>, limit: usize) -> Option<Self> {
+        count
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |open| {
+                (open < limit).then_some(open + 1)
+            })
+            .ok()?;
+        Some(Self(Arc::clone(count)))
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
 }
 
 /// Whether `text` is one of the strings in `value`, at any depth.
@@ -393,19 +499,22 @@ fn mentions(value: &Value, text: &str) -> bool {
     }
 }
 
-// For the app's own end-to-end test (.github/workflows/probe.yml): agent mode
-// on with this token, on this port, in a store of its own, the user's agents
-// left alone. Whoever can set these can run programs as the user already.
+// For the app's own end-to-end test (.github/workflows/probe.yml, which
+// builds for debugging): agent mode on with this token, on this port, in a
+// store of its own, the user's agents left alone. Never in a release build.
 const TEST_TOKEN: &str = "MAGNETCUT_AGENT_TEST_TOKEN";
 const TEST_PORT: &str = "MAGNETCUT_AGENT_TEST_PORT";
 
 /// Whether the app runs for that test, which is the only one it runs.
 pub fn is_test() -> bool {
-    std::env::var_os(TEST_TOKEN).is_some()
+    cfg!(debug_assertions) && std::env::var_os(TEST_TOKEN).is_some()
 }
 
 /// The test's store, written afresh, if the test asked for one.
 fn test_store() -> Option<PathBuf> {
+    if !is_test() {
+        return None;
+    }
     let token = std::env::var(TEST_TOKEN).ok()?;
     let port = std::env::var(TEST_PORT).ok()?.parse().ok()?;
     let path = tokens::location(std::env::temp_dir().join("magnetcut-agent-test"));
@@ -435,10 +544,13 @@ impl Agents {
             store: Mutex::new(Store::load(&store_path)),
             store_path,
             server: Mutex::new(None),
+            connections: Arc::new(AtomicUsize::new(0)),
             tools: Mutex::new(None),
             tools_ready: Condvar::new(),
             calls: Mutex::new(HashMap::new()),
             next_call: AtomicU64::new(0),
+            opened: Mutex::new(HashMap::new()),
+            withdrawn: Mutex::new(Vec::new()),
             editor,
             version,
         }))
@@ -460,16 +572,27 @@ impl Agents {
             app.package_info().version.to_string(),
             Box::new(move |message| {
                 match message {
-                    ToEditor::Call(call) => handle.emit_to("main", "agent", call),
-                    ToEditor::Cancel(calls) => handle.emit_to("main", "agent-cancel", calls),
+                    ToEditor::Call(call) => handle.emit_to(crate::MAIN_WINDOW, "agent", call),
+                    ToEditor::Cancel(calls) => {
+                        handle.emit_to(crate::MAIN_WINDOW, "agent-cancel", calls)
+                    }
                 }
                 .map_err(|error| format!("Couldn't reach the editor: {error}"))
             }),
         );
-        // The folders granted, reachable again in the sandbox.
-        for folder in &lock(&agents.0.store).folders {
-            if let Some(bookmark) = folder.bookmark.as_ref().and_then(|b| BASE64.decode(b).ok()) {
-                scope::open(&bookmark);
+        // The folders granted, reachable again in the sandbox until they're
+        // taken out.
+        let bookmarks: Vec<(String, Vec<u8>)> = lock(&agents.0.store)
+            .folders
+            .iter()
+            .filter_map(|folder| {
+                let bookmark = BASE64.decode(folder.bookmark.as_ref()?).ok()?;
+                Some((folder.path.clone(), bookmark))
+            })
+            .collect();
+        for (path, bookmark) in bookmarks {
+            if let Some(resolved) = bookmarks::resolve(&bookmark, false) {
+                lock(&agents.0.opened).insert(path, resolved.access);
             }
         }
         if lock(&agents.0.store).enabled
@@ -487,14 +610,17 @@ impl Agents {
     }
 
     fn settings(&self) -> Settings {
+        // Before the store: `start` takes the server's lock, then the store's.
+        let running = self.0.running_port();
         let store = lock(&self.0.store);
-        let port = self.0.running_port();
+        let port = wanted_port(store.port);
         Settings {
             enabled: store.enabled,
-            port: port.or((store.port != 0).then_some(store.port)),
-            running: port.is_some(),
-            url: port.map(|port| format!("http://127.0.0.1:{port}/mcp")),
-            sandboxed: !cfg!(feature = "updater"),
+            port,
+            running: running.is_some(),
+            port_taken: running.is_some_and(|running| running != port),
+            url: mcp_url(port),
+            sandboxed: SANDBOXED,
             program: std::env::current_exe()
                 .ok()
                 .and_then(|path| path.to_str().map(str::to_owned)),
@@ -539,9 +665,15 @@ pub struct AgentView {
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     enabled: bool,
-    port: Option<u16>,
+    /// The port agents reach MagnetCut on: the one kept, or the default
+    /// until one is.
+    port: u16,
     running: bool,
-    url: Option<String>,
+    /// Served on a stand-in port, as another program has `port`: agents
+    /// can't reach MagnetCut, and Connect writes nothing.
+    port_taken: bool,
+    /// The address on `port`, which the settings to paste give.
+    url: String,
     /// The App Store edition: files only as its sandbox allows.
     sandboxed: bool,
     /// The app's own program, for the command line's `--mcp`.
@@ -608,18 +740,24 @@ pub async fn agent_clients() -> Vec<clients::ClientView> {
 /// one it had: the old token goes once the new one is in.
 #[tauri::command]
 pub async fn agent_connect(
+    app: AppHandle,
     agents: State<'_, Agents>,
     client: clients::Client,
 ) -> Result<Settings, String> {
-    if !cfg!(feature = "updater") {
-        return Err("In this edition, paste the lines for your agent instead".into());
+    if SANDBOXED {
+        return Err("In this edition, add your agent under Other agents instead".into());
     }
-    let url = agents
-        .0
-        .running_port()
-        .map(|port| format!("http://127.0.0.1:{port}/mcp"))
-        .ok_or("Let agents use MagnetCut first")?;
+    let url = agents.0.connect_url()?;
     let program = std::env::current_exe().map_err(|error| error.to_string())?;
+    // The Claude Code plugin this copy of the app has, and where it's put
+    // for Claude Code to read.
+    let plugin = match (app.path().resource_dir(), app.path().app_data_dir()) {
+        (Ok(resources), Ok(data)) => Some(clients::Plugin {
+            bundled: resources.join(clients::PLUGIN_FOLDER),
+            copy: data.join(clients::PLUGIN_FOLDER),
+        }),
+        _ => None,
+    };
     let (agent, token) = {
         let mut store = lock(&agents.0.store);
         let added = store.add(client.name(), Some(client))?;
@@ -627,7 +765,7 @@ pub async fn agent_connect(
         added
     };
     let connected = tauri::async_runtime::spawn_blocking(move || {
-        clients::connect(client, &url, &token, &program)
+        clients::connect(client, &url, &token, &program, plugin.as_ref())
     })
     .await
     .map_err(|error| error.to_string())
@@ -716,14 +854,15 @@ fn still_live(agents: &Agents, call: u64) -> Result<(), String> {
 }
 
 /// Whether the app can reach `location` as it stands: in the App Store
-/// edition, only inside what the sandbox allows.
-fn can_reach(location: &Path, write: bool) -> bool {
+/// edition, only inside what the sandbox allows, and not in a folder the user
+/// took out (which the sandbox may still allow until the app quits).
+fn can_reach(agents: &Agents, location: &Path, write: bool) -> bool {
     let target = if write {
         location.parent().unwrap_or(location)
     } else {
         location
     };
-    std::fs::metadata(target).is_ok()
+    !agents.0.withdrawn(target) && std::fs::metadata(target).is_ok()
 }
 
 /// A path the agent named, reachable: as it is, or, in the App Store edition
@@ -736,35 +875,27 @@ async fn reach(
     location: PathBuf,
     write: bool,
 ) -> Result<PathBuf, String> {
-    if !agents.settings().sandboxed || can_reach(&location, write) {
+    if !SANDBOXED || can_reach(agents, &location, write) {
         return Ok(location);
     }
     let agent = agents.0.agent_of(call);
-    let mut dialog = app.dialog().file().set_title(format!(
+    let mut dialog = dialog::file_dialog(app, None).set_title(format!(
         "{agent} wants to {} this file",
         if write { "save" } else { "open" }
     ));
+    // Its folder whether or not the sandbox lets the app see it.
     if let Some(folder) = location.parent() {
         dialog = dialog.set_directory(folder);
     }
     if let Some(name) = location.file_name().and_then(|name| name.to_str()) {
         dialog = dialog.set_file_name(name);
     }
-    if let Some(window) = app.get_webview_window("main") {
-        dialog = dialog.set_parent(&window);
-    }
-    let picked = tauri::async_runtime::spawn_blocking(move || {
-        if write {
-            dialog.blocking_save_file()
-        } else {
-            dialog.blocking_pick_file()
-        }
-    })
-    .await
-    .map_err(|error| error.to_string())?;
-    picked
-        .and_then(|file| file.into_path().ok())
-        .ok_or_else(|| format!("The user didn't let {agent} reach {}", location.display()))
+    let picked = if write {
+        dialog::save_file(dialog).await?
+    } else {
+        dialog::pick_file(dialog).await?
+    };
+    picked.ok_or_else(|| format!("The user didn't let {agent} reach {}", location.display()))
 }
 
 /// Opens a media file an agent named for the editor to read, as if dropped.
@@ -786,7 +917,7 @@ pub async fn agent_open_media(
     .await?;
     still_live(&agents, call)?;
     if !location.is_file() {
-        return Err(unreachable(&location, agents.settings().sandboxed));
+        return Err(unreachable(&location));
     }
     media
         .grant(vec![location])
@@ -807,16 +938,25 @@ pub async fn agent_export_to(
     replace: bool,
 ) -> Result<String, String> {
     let named = agent_path(&agents, call, &path)?;
+    let format = export_format(&named)?;
     if named.exists() && !replace {
         return Err(format!(
             "{path} is there already: say `replace` to write over it"
         ));
     }
-    if !named.parent().is_some_and(Path::is_dir) && !agents.settings().sandboxed {
+    if !named.parent().is_some_and(Path::is_dir) && !SANDBOXED {
         return Err(format!("{path}'s folder isn't there"));
     }
     let location = reach(&app, &agents, call, named, true).await?;
     still_live(&agents, call)?;
+    // The editor writes the format the path named said, whatever the user
+    // picked in the dialog.
+    if extension(&location).as_deref() != Some(format.as_str()) {
+        return Err(format!(
+            "{} isn't a .{format} file, which this export is",
+            location.display()
+        ));
+    }
     let shown = location
         .to_str()
         .map(str::to_owned)
@@ -825,17 +965,12 @@ pub async fn agent_export_to(
     Ok(shown)
 }
 
-/// The media paths in a project file: what opening it needs to read.
-pub fn media_paths(text: &str) -> Vec<String> {
-    let Ok(file) = serde_json::from_str::<Value>(text) else {
-        return Vec::new();
-    };
-    file.get("media")
-        .and_then(Value::as_array)
+/// The media a project file names on this computer's disks, which the call
+/// that read it may then open (project_file.rs).
+fn media_paths(text: &str) -> Vec<String> {
+    project_file::media_paths(text)
         .into_iter()
-        .flatten()
-        .filter_map(|medium| medium.get("path").and_then(Value::as_str))
-        .map(str::to_owned)
+        .filter_map(|path| path.into_os_string().into_string().ok())
         .collect()
 }
 
@@ -848,17 +983,14 @@ pub async fn agent_read_project(
     call: u64,
     path: String,
 ) -> Result<String, String> {
-    let location = reach(
-        &app,
-        &agents,
-        call,
-        agent_path(&agents, call, &path)?,
-        false,
-    )
-    .await?;
+    let named = agent_path(&agents, call, &path)?;
+    need_project_file(&named)?;
+    let location = reach(&app, &agents, call, named, false).await?;
     still_live(&agents, call)?;
-    let text = std::fs::read_to_string(&location)
-        .map_err(|_| unreachable(&location, agents.settings().sandboxed))?;
+    need_project_file(&location)?;
+    let text = tauri::async_runtime::spawn_blocking(move || read_project_file(&location))
+        .await
+        .map_err(|error| error.to_string())??;
     agents.0.allow(call, media_paths(&text));
     Ok(text)
 }
@@ -875,6 +1007,7 @@ pub async fn agent_write_project(
     replace: bool,
 ) -> Result<String, String> {
     let named = agent_path(&agents, call, &path)?;
+    need_project_file(&named)?;
     if named.exists() && !replace {
         return Err(format!(
             "{path} is there already: say `replace` to write over it"
@@ -882,11 +1015,122 @@ pub async fn agent_write_project(
     }
     let location = reach(&app, &agents, call, named, true).await?;
     still_live(&agents, call)?;
-    std::fs::write(&location, text).map_err(|error| format!("Couldn't write {path}: {error}"))?;
-    location
+    need_project_file(&location)?;
+    let shown = location
         .to_str()
         .map(str::to_owned)
-        .ok_or_else(|| "not a UTF-8 path".into())
+        .ok_or("not a UTF-8 path")?;
+    tauri::async_runtime::spawn_blocking(move || write_project_file(&location, &text))
+        .await
+        .map_err(|error| error.to_string())??;
+    Ok(shown)
+}
+
+// The most a project file may hold. It's JSON, its media named by path: its
+// thumbnail (a JPEG 640 pixels wide, in base64) takes a hundred kilobytes or
+// so, and the rest is the timeline. This is far more than a real one needs,
+// and keeps a file that never ends from being read.
+const MAX_PROJECT: u64 = 256 * 1024 * 1024;
+
+// The files the editor exports, by their extension (apps/web/src/export,
+// EXPORT_FORMAT_VALUES).
+const EXPORT_EXTENSIONS: [&str; 4] = ["mp4", "mov", "mkv", "webm"];
+
+/// A path's extension, in small letters.
+fn extension(path: &Path) -> Option<String> {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .map(str::to_ascii_lowercase)
+}
+
+/// The format of an export to `location`, by its extension: one the editor
+/// writes, in small letters.
+fn export_format(location: &Path) -> Result<String, String> {
+    extension(location)
+        .filter(|extension| EXPORT_EXTENSIONS.contains(&extension.as_str()))
+        .ok_or_else(|| {
+            format!(
+                "{} isn't a film MagnetCut exports: its name ends in .{}",
+                location.display(),
+                EXPORT_EXTENSIONS.join(", .")
+            )
+        })
+}
+
+/// That `location` is a project file, by its extension in any case.
+fn need_project_file(location: &Path) -> Result<(), String> {
+    if project_file::is_project_file(location) {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} isn't a MagnetCut project: its name ends in .magnetcut",
+            location.display()
+        ))
+    }
+}
+
+/// A file opened without waiting on a pipe that has no one at its other end:
+/// None if it isn't a file, after links (a folder, a pipe, a device). Looked
+/// at before it's opened, then again as it's opened, in case it changed.
+fn open_file(
+    location: &Path,
+    options: &mut std::fs::OpenOptions,
+) -> std::io::Result<Option<std::fs::File>> {
+    if std::fs::metadata(location).is_ok_and(|metadata| !metadata.is_file()) {
+        return Ok(None);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options.open(location)?;
+    Ok(file.metadata()?.is_file().then_some(file))
+}
+
+/// A project file's text: a file, as long as a project may be.
+fn read_project_file(location: &Path) -> Result<String, String> {
+    let shown = location.display();
+    let too_big = || format!("{shown} is too big for a MagnetCut project");
+    let file = open_file(location, std::fs::OpenOptions::new().read(true))
+        .map_err(|_| unreachable(location))?
+        .ok_or_else(|| format!("{shown} isn't a file"))?;
+    if file
+        .metadata()
+        .is_ok_and(|metadata| metadata.len() > MAX_PROJECT)
+    {
+        return Err(too_big());
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_PROJECT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("Couldn't read {shown}: {error}"))?;
+    if bytes.len() as u64 > MAX_PROJECT {
+        return Err(too_big());
+    }
+    String::from_utf8(bytes).map_err(|_| format!("{shown} isn't a MagnetCut project: not text"))
+}
+
+/// Writes a project file: a file, or a new one; never into a pipe or a
+/// device.
+fn write_project_file(location: &Path, text: &str) -> Result<(), String> {
+    let failed = |error: std::io::Error| format!("Couldn't write {}: {error}", location.display());
+    if text.len() as u64 > MAX_PROJECT {
+        return Err(format!(
+            "The project is too big to write to {}",
+            location.display()
+        ));
+    }
+    let mut file = open_file(
+        location,
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true),
+    )
+    .map_err(failed)?
+    .ok_or_else(|| format!("{} isn't a file", location.display()))?;
+    file.write_all(text.as_bytes()).map_err(failed)
 }
 
 /// Adds a folder agents may use, picked in the open dialog, kept with a
@@ -896,21 +1140,16 @@ pub async fn agent_add_folder(
     app: AppHandle,
     agents: State<'_, Agents>,
 ) -> Result<Settings, String> {
-    let mut dialog = app.dialog().file().set_title("A folder agents may use");
-    if let Some(window) = app.get_webview_window("main") {
-        dialog = dialog.set_parent(&window);
-    }
-    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_folder())
-        .await
-        .map_err(|error| error.to_string())?;
-    let Some(folder) = picked.and_then(|file| file.into_path().ok()) else {
+    let dialog = dialog::file_dialog(&app, None).set_title("A folder agents may use");
+    let Some(folder) = dialog::pick_folder(dialog).await? else {
         return Ok(agents.settings());
     };
     let path = folder
         .to_str()
         .map(str::to_owned)
         .ok_or("not a UTF-8 path")?;
-    let bookmark = scope::create(&folder).map(|bookmark| BASE64.encode(bookmark));
+    let bookmark = bookmarks::create(&folder, false).map(|bookmark| BASE64.encode(bookmark));
+    lock(&agents.0.withdrawn).retain(|withdrawn| *withdrawn != folder);
     {
         let mut store = lock(&agents.0.store);
         store.folders.retain(|kept| kept.path != path);
@@ -920,21 +1159,26 @@ pub async fn agent_add_folder(
     Ok(agents.settings())
 }
 
+/// Takes a folder out of those agents may use, at once, even if the store
+/// can't be saved: closed, if its bookmark opened it, and asked for from then
+/// on if the sandbox still lets the app in.
 #[tauri::command]
 pub fn agent_remove_folder(agents: State<'_, Agents>, path: String) -> Result<Settings, String> {
-    {
+    let saved = {
         let mut store = lock(&agents.0.store);
         store.folders.retain(|kept| kept.path != path);
-        store.save(&agents.0.store_path)?;
-    }
-    Ok(agents.settings())
+        store.save(&agents.0.store_path)
+    };
+    lock(&agents.0.opened).remove(&path);
+    lock(&agents.0.withdrawn).push(PathBuf::from(path));
+    saved.map(|()| agents.settings())
 }
 
 /// Why a file can't be reached: in the App Store edition, most likely the
 /// sandbox.
-fn unreachable(location: &Path, sandboxed: bool) -> String {
+fn unreachable(location: &Path) -> String {
     let shown = location.display();
-    if sandboxed && location.exists() {
+    if SANDBOXED && location.exists() {
         format!(
             "{shown} is outside what the App Store edition may open: Movies, Downloads and the \
              folders granted in Settings"
