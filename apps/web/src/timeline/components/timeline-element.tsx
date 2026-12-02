@@ -1041,21 +1041,12 @@ function AudioElementContent({
 		);
 	}
 	const mediaAssets = useEditor((e) => e.media.getAssets());
+	// A library clip, from an old upstream project, has no media: no
+	// waveform, as for a clip whose media is missing.
 	const mediaAsset =
 		element.sourceType === "upload"
 			? (mediaAssets.find((asset) => asset.id === element.mediaId) ?? null)
 			: null;
-
-	const audioBuffer =
-		element.sourceType === "library" ? element.buffer : undefined;
-	const audioUrl =
-		element.sourceType === "library" ? element.sourceUrl : mediaAsset?.url;
-	const sourceFile =
-		element.sourceType === "upload" ? mediaAsset?.file : undefined;
-	const sourceKey =
-		element.sourceType === "upload"
-			? buildWaveformSourceKey({ kind: "media", id: element.mediaId })
-			: buildWaveformSourceKey({ kind: "library", id: element.sourceUrl });
 	const mediaLabel = mediaAsset?.name ?? element.name;
 	const gainSamples = useMemo(
 		() =>
@@ -1066,16 +1057,14 @@ function AudioElementContent({
 		[element],
 	);
 	const fades = useMemo(() => readClipFades({ element }), [element]);
-	if (audioBuffer || audioUrl || sourceFile) {
+	if (mediaAsset) {
 		return (
 			<div className="group/audio relative size-full">
 				<MediaElementHeader name={mediaLabel} hasFade={false} />
 				<div className="absolute inset-x-0 top-5 bottom-0 overflow-hidden">
 					<AudioWaveform
-						sourceKey={sourceKey}
-						sourceFile={sourceFile}
-						audioBuffer={audioBuffer}
-						audioUrl={audioUrl}
+						sourceKey={buildWaveformSourceKey({ id: mediaAsset.id })}
+						sourceFile={mediaAsset.file}
 						gainSamples={gainSamples}
 						fades={fades}
 						pixelsPerSecond={pixelsPerSecond}

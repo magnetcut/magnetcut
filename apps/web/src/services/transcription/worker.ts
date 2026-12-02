@@ -1,4 +1,5 @@
 import {
+	env,
 	pipeline,
 	type AutomaticSpeechRecognitionPipeline,
 	type AutomaticSpeechRecognitionOutput,
@@ -8,6 +9,28 @@ import {
 	DEFAULT_CHUNK_LENGTH_SECONDS,
 	DEFAULT_STRIDE_SECONDS,
 } from "@/transcription/audio";
+
+// ONNX Runtime from the app's own copy: transformers.js points it at its files
+// on jsDelivr, unchecked, unless told otherwise, so only the model is
+// downloaded (from Hugging Face). By absolute URLs: this worker runs from a
+// blob: URL, which the bundler's paths don't resolve against.
+const bundled = (url: URL) => new URL(url.href, self.location.origin).href;
+if (env.backends.onnx.wasm) {
+	env.backends.onnx.wasm.wasmPaths = {
+		mjs: bundled(
+			new URL(
+				"../../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.mjs",
+				import.meta.url,
+			),
+		),
+		wasm: bundled(
+			new URL(
+				"../../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm",
+				import.meta.url,
+			),
+		),
+	};
+}
 
 export type WorkerMessage =
 	| { type: "init"; modelId: string }

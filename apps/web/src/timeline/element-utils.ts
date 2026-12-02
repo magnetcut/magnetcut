@@ -10,7 +10,6 @@ import {
 	type CreateImageElement,
 	type CreateStickerElement,
 	type CreateUploadAudioElement,
-	type CreateLibraryAudioElement,
 	type TextElement,
 	type SceneTracks,
 	type TimelineElement,
@@ -336,37 +335,6 @@ export function buildElementFromMedia({
 		case "image":
 			return buildImageElement({ mediaId, name, duration, startTime });
 	}
-}
-
-export function buildLibraryAudioElement({
-	sourceUrl,
-	name,
-	duration,
-	startTime,
-	buffer,
-}: {
-	sourceUrl: string;
-	name: string;
-	duration: MediaTime;
-	startTime: MediaTime;
-	buffer?: AudioBuffer;
-}): CreateLibraryAudioElement {
-	const element: CreateLibraryAudioElement = {
-		type: "audio",
-		sourceType: "library",
-		sourceUrl,
-		name,
-		duration,
-		startTime,
-		trimStart: ZERO_MEDIA_TIME,
-		trimEnd: ZERO_MEDIA_TIME,
-		sourceDuration: duration,
-		params: buildDefaultElementParams({ type: "audio" }),
-	};
-	if (buffer) {
-		element.buffer = buffer;
-	}
-	return element;
 }
 
 export function getElementsAtTime({

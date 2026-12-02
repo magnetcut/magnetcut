@@ -137,6 +137,10 @@ export interface UploadAudioElement extends BaseAudioElement {
 	mediaId: string;
 }
 
+/**
+ * A clip from upstream's removed sound library, in old projects: it opens as
+ * a clip whose media is missing. Nothing fetches `sourceUrl`.
+ */
 export interface LibraryAudioElement extends BaseAudioElement {
 	sourceType: "library";
 	sourceUrl: string;
@@ -258,10 +262,10 @@ export type VisualElement = Extract<
 >;
 
 export type CreateUploadAudioElement = Omit<UploadAudioElement, "id">;
-export type CreateLibraryAudioElement = Omit<LibraryAudioElement, "id">;
 export type CreateAudioElement =
 	| CreateUploadAudioElement
-	| CreateLibraryAudioElement;
+	// A library clip copied in an old project and pasted.
+	| Omit<LibraryAudioElement, "id">;
 export type CreateVideoElement = Omit<VideoElement, "id">;
 export type CreateImageElement = Omit<ImageElement, "id">;
 export type CreateTextElement = Omit<TextElement, "id">;

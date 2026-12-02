@@ -11,9 +11,7 @@ import {
 
 interface GetSourceWaveformSummaryArgs {
 	sourceKey: string;
-	audioBuffer?: AudioBuffer;
-	sourceFile?: MediaFile;
-	audioUrl?: string;
+	sourceFile: MediaFile;
 }
 
 /**
@@ -52,9 +50,7 @@ export class WaveformCache {
 
 	getSourceSummary({
 		sourceKey,
-		audioBuffer,
 		sourceFile,
-		audioUrl,
 	}: GetSourceWaveformSummaryArgs): Promise<SourceWaveformSummary> {
 		const existing = this.summaries.get(sourceKey);
 		if (existing) {
@@ -63,9 +59,7 @@ export class WaveformCache {
 
 		const promise = this.buildSummary({
 			sourceKey,
-			audioBuffer,
 			sourceFile,
-			audioUrl,
 		}).catch((error) => {
 			this.summaries.delete(sourceKey);
 			throw error;
@@ -85,35 +79,16 @@ export class WaveformCache {
 
 	private async buildSummary({
 		sourceKey,
-		audioBuffer,
 		sourceFile,
-		audioUrl,
 	}: GetSourceWaveformSummaryArgs): Promise<SourceWaveformSummary> {
-		if (audioBuffer) {
-			return buildSourceWaveformSummary({ sourceKey, buffer: audioBuffer });
+		const summary = await summarizeStreamed({ sourceKey, file: sourceFile });
+		if (summary) return summary;
+		// The web view's own decoder, which takes the file whole: only for an
+		// audio file, which is small.
+		if (!sourceFile.type.startsWith("audio/")) {
+			throw new Error(`Can't decode the audio of ${sourceKey}`);
 		}
-
-		let arrayBuffer: ArrayBuffer | null = null;
-		if (sourceFile) {
-			const summary = await summarizeStreamed({ sourceKey, file: sourceFile });
-			if (summary) return summary;
-			// The web view's own decoder, which takes the file whole: only for an
-			// audio file, which is small.
-			if (!sourceFile.type.startsWith("audio/")) {
-				throw new Error(`Can't decode the audio of ${sourceKey}`);
-			}
-			arrayBuffer = await sourceFile.arrayBuffer();
-		} else if (audioUrl) {
-			const response = await fetch(audioUrl);
-			if (!response.ok) {
-				throw new Error(`Failed to fetch waveform source: ${response.status}`);
-			}
-			arrayBuffer = await response.arrayBuffer();
-		}
-
-		if (!arrayBuffer) {
-			throw new Error(`No waveform source available for ${sourceKey}`);
-		}
+		const arrayBuffer = await sourceFile.arrayBuffer();
 
 		const audioContext = createAudioContext();
 		try {
