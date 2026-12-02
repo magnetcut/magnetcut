@@ -43,6 +43,10 @@
     "active": true,
     "targets": "all",
     "category": "Video",
+    "resources": {
+      "../../.claude-plugin/marketplace.json": "claude-plugin/.claude-plugin/marketplace.json",
+      "../../plugins/magnetcut": "claude-plugin/plugins/magnetcut"
+    },
     "shortDescription": "A video editor that keeps everything on your computer",
     "fileAssociations": [
       {

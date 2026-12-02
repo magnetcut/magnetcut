@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 // Settings, Agents (docs/AUTOMATION.md): agent mode on or off; Connect, which
 // adds MagnetCut to Claude Code (its plugin), Codex or OpenCode with a token
 // of its own (src/agent/clients.rs); and any other agent, added by hand, its
-// token shown once in the lines to paste.
+// token shown once in the settings to put in it.
 
 type Client = "claude-code" | "codex" | "opencode";
 
@@ -23,9 +23,13 @@ interface AgentView {
 
 interface AgentSettings {
 	enabled: boolean;
-	port: number | null;
+	/** The port agents reach MagnetCut on. */
+	port: number;
 	running: boolean;
-	url: string | null;
+	/** Served on a stand-in port, as another program has `port`. */
+	portTaken: boolean;
+	/** The address on `port`. */
+	url: string;
 	sandboxed: boolean;
 	program: string | null;
 	folders: string[];
@@ -58,7 +62,13 @@ const EXAMPLES = [
 	"Export this project for YouTube to ~/Movies/trip.mp4.",
 ];
 
-function pasteLines({
+/**
+ * What to put in an agent's own settings for MagnetCut, as Connect writes
+ * them: the token in a settings file, never on a command line, where other
+ * users of the computer can see it while it runs and the shell's history
+ * keeps it.
+ */
+function settingsToPaste({
 	url,
 	token,
 	program,
@@ -67,37 +77,70 @@ function pasteLines({
 	token: string;
 	program: string | null;
 }) {
-	const others = program
+	// The app's own relay, started by the agent, the token in its
+	// environment (`magnetcut --mcp`, src/agent/cli.rs).
+	const relay = program
 		? [
 				{
-					label: "Any other agent (MCP on standard input and output)",
-					line: JSON.stringify(
+					label:
+						"Claude Code (~/.claude.json), Claude Desktop, Cursor and most others: in their mcpServers",
+					text: JSON.stringify(
 						{
-							command: program,
-							args: ["--mcp"],
-							env: { MAGNETCUT_URL: url, MAGNETCUT_TOKEN: token },
+							magnetcut: {
+								command: program,
+								args: ["--mcp"],
+								env: { MAGNETCUT_URL: url, MAGNETCUT_TOKEN: token },
+							},
 						},
 						null,
 						2,
 					),
 				},
+				{
+					label: "Codex: ~/.codex/config.toml",
+					// JSON's strings are TOML's too.
+					text: [
+						"[mcp_servers.magnetcut]",
+						`command = ${JSON.stringify(program)}`,
+						'args = ["--mcp"]',
+						"",
+						"[mcp_servers.magnetcut.env]",
+						`MAGNETCUT_TOKEN = ${JSON.stringify(token)}`,
+						`MAGNETCUT_URL = ${JSON.stringify(url)}`,
+					].join("\n"),
+				},
 			]
 		: [];
 	return [
+		...relay,
 		{
-			label: "Claude Code",
-			line: `claude mcp add --transport http magnetcut ${url} --header "Authorization: Bearer ${token}"`,
+			label: "OpenCode: ~/.config/opencode/opencode.json, in its mcp",
+			text: JSON.stringify(
+				{
+					magnetcut: {
+						type: "remote",
+						url,
+						headers: { Authorization: `Bearer ${token}` },
+					},
+				},
+				null,
+				2,
+			),
 		},
 		{
-			label: "Codex",
-			line: `export MAGNETCUT_TOKEN=${token}\ncodex mcp add magnetcut --url ${url} --bearer-token-env-var MAGNETCUT_TOKEN`,
+			label: "Any other agent, by HTTP: the address and the header",
+			text: `${url}\nAuthorization: Bearer ${token}`,
 		},
-		{
-			label: "OpenCode",
-			line: `opencode mcp add magnetcut --url ${url} --header "Authorization=Bearer ${token}"`,
-		},
-		...others,
 	];
+}
+
+/** Whether the server's up, and where; or why agents can't reach it. */
+function servingNote({ settings }: { settings: AgentSettings }) {
+	if (!settings.running) return "Not serving: switch it off and on again";
+	if (settings.portTaken) {
+		return `Another program has port ${settings.port}, where agents reach MagnetCut, so they can't: quit it, then switch this off and on again.`;
+	}
+	return `Serving on ${settings.url}`;
 }
 
 function lastUsed({ agent }: { agent: AgentView }) {
@@ -149,9 +192,7 @@ export function AgentsSetting() {
 				</div>
 				{settings.enabled && (
 					<p className="text-muted-foreground text-xs">
-						{settings.running && settings.url
-							? `Serving on ${settings.url}`
-							: "Not serving: switch it off and on again"}
+						{servingNote({ settings })}
 					</p>
 				)}
 				{!settings.enabled && (
@@ -159,7 +200,7 @@ export function AgentsSetting() {
 						<li>Switch this on.</li>
 						<li>
 							{settings.sandboxed
-								? "Add your agent under Other agents, and paste the line it shows into it."
+								? "Add your agent under Other agents, and put the settings it shows in it."
 								: "Connect Claude Code, Codex or OpenCode: one click each."}
 						</li>
 						<li>Ask your agent to edit a video in MagnetCut.</li>
@@ -292,7 +333,12 @@ function ConnectSection({ settings, onSettings, onError }: SectionProps) {
 									<Button
 										size="sm"
 										variant="outline"
-										disabled={!installed || busy !== null || !settings.running}
+										disabled={
+											!installed ||
+											busy !== null ||
+											!settings.running ||
+											settings.portTaken
+										}
 										onClick={() => void act({ client, name, connect: true })}
 									>
 										{busy === client ? "Connecting…" : "Connect"}
@@ -355,7 +401,7 @@ function FoldersSection({ settings, onSettings, onError }: SectionProps) {
 	);
 }
 
-/** Any other agent, added by hand: its token shown once, in the lines to paste. */
+/** Any other agent, added by hand: its token shown once, in the settings to put in it. */
 function OtherAgentsSection({ settings, onSettings, onError }: SectionProps) {
 	const [name, setName] = useState("");
 	const [added, setAdded] = useState<{ name: string; token: string } | null>(
@@ -368,8 +414,8 @@ function OtherAgentsSection({ settings, onSettings, onError }: SectionProps) {
 			<div className="flex flex-col gap-1">
 				<Label>Other agents</Label>
 				<p className="text-muted-foreground text-xs">
-					Any agent that speaks MCP: add it, and paste the line MagnetCut shows
-					into it.
+					Any agent that speaks MCP: add it, and put the settings MagnetCut
+					shows in its own.
 				</p>
 			</div>
 			{others.map((agent) => (
@@ -396,19 +442,21 @@ function OtherAgentsSection({ settings, onSettings, onError }: SectionProps) {
 					</Button>
 				</div>
 			))}
-			{added && settings.url ? (
+			{added ? (
 				<div className="flex flex-col gap-2 rounded-md border p-3 text-xs">
 					<p>
-						{added.name}&apos;s token, shown this once. Paste the line for your
-						agent:
+						{added.name}&apos;s token, shown this once. Put the entry for your
+						agent in its settings file, as a server named magnetcut: the token
+						stays there, off command lines, where other users of this computer
+						could see it.
 					</p>
-					{pasteLines({
+					{settingsToPaste({
 						url: settings.url,
 						token: added.token,
 						program: settings.program,
-					}).map(({ label, line }) => (
+					}).map(({ label, text }) => (
 						<div key={label} className="flex flex-col gap-1">
-							<div className="flex items-center justify-between">
+							<div className="flex items-center justify-between gap-2">
 								<span className="font-medium">{label}</span>
 								<Button
 									size="sm"
@@ -416,7 +464,7 @@ function OtherAgentsSection({ settings, onSettings, onError }: SectionProps) {
 									className="h-6"
 									onClick={() => {
 										void navigator.clipboard
-											.writeText(line)
+											.writeText(text)
 											.then(() => toast.success("Copied"));
 									}}
 								>
@@ -424,7 +472,7 @@ function OtherAgentsSection({ settings, onSettings, onError }: SectionProps) {
 								</Button>
 							</div>
 							<code className="bg-muted rounded p-2 break-all whitespace-pre-wrap">
-								{line}
+								{text}
 							</code>
 						</div>
 					))}
