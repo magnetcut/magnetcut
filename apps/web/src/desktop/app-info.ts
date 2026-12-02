@@ -1,10 +1,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 
-export type AppInfo = {
+type AppInfo = {
 	version: string;
 	/** Whether this edition updates itself: not the App Store one. */
 	updates: boolean;
+	/** Whether the web view probe runs (apps/desktop/src/probe.rs). */
+	probing: boolean;
 };
 
 let appInfo: Promise<AppInfo | null> | null = null;

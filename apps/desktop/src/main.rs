@@ -5,15 +5,20 @@
 
 mod activity;
 mod agent;
+mod bookmarks;
 mod diagnostics;
 mod dialog;
 mod dropped;
 mod export;
+mod flag_file;
 mod graphics;
+mod json_file;
 mod media;
 mod menu;
 mod notice;
 mod opened;
+#[cfg(debug_assertions)]
+mod probe;
 mod project_file;
 mod render;
 mod speech;
@@ -23,6 +28,9 @@ mod webkit;
 use serde::Serialize;
 use tauri::webview::{PageLoadEvent, PermissionKind, PermissionResponse};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+
+/// The editor's window (tauri.conf.json's label).
+const MAIN_WINDOW: &str = "main";
 
 /// The commands the editor calls, and any more given.
 macro_rules! commands {
@@ -37,6 +45,7 @@ macro_rules! commands {
             media::dropped_media_files,
             media::media_file_info,
             media::read_media_file,
+            media::forget_media_files,
             media::reveal_media_file,
             opened::take_opened_files,
             notice::show_notice,
@@ -44,7 +53,6 @@ macro_rules! commands {
             export::open_export_file,
             export::write_export_file,
             export::close_export_file,
-            export::commit_export_file,
             export::reveal_export_file,
             export::pick_folder,
             export::open_folder_file,
@@ -60,6 +68,7 @@ macro_rules! commands {
             render::native_export_finish,
             render::native_export_cancel,
             render::native_export_priority,
+            render::commit_export_file,
             agent::agent_settings,
             agent::agent_set_enabled,
             agent::agent_add,
@@ -89,76 +98,13 @@ macro_rules! commands {
     };
 }
 
-/// With MAGNETCUT_PROBE set, each page reports what the system's web view can
-/// do (src/probe.js), the report is printed as one JSON line, and the app quits.
-const PROBE_ENV: &str = "MAGNETCUT_PROBE";
-/// With this one set too, the probe records a second from the microphone: on
-/// a computer of one's own, the system may ask first.
-const PROBE_MICROPHONE_ENV: &str = "MAGNETCUT_PROBE_MICROPHONE";
-/// And with this one, a sentence spoken by ElevenLabs and OpenAI, with the
-/// keys in this computer's keychain: never on CI, which has none.
-const PROBE_PROVIDERS_ENV: &str = "MAGNETCUT_PROBE_PROVIDERS";
-
-#[tauri::command]
-fn probe_report(app: tauri::AppHandle, report: String) {
-    println!("MAGNETCUT_PROBE {report}");
-    app.exit(0);
-}
-
-/// For the probe, which exports through the app's own commands: two files in
-/// a scratch folder to export to, as if picked in the save dialog.
-#[tauri::command]
-fn probe_export_paths(exports: tauri::State<'_, export::Exports>) -> Result<Vec<String>, String> {
-    let directory = std::env::temp_dir().join("magnetcut-probe");
-    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    ["first.mp4", "second.mp4"]
-        .into_iter()
-        .map(|name| {
-            let path = directory.join(name);
-            let shown = path.to_str().map(str::to_owned).ok_or("not a UTF-8 path")?;
-            exports.add_pick(path);
-            Ok(shown)
-        })
-        .collect()
-}
-
-/// For the probe: lets the editor read a film it exported, as if dropped.
-#[tauri::command]
-fn probe_grant(media: tauri::State<'_, media::MediaFiles>, path: String) -> Result<(), String> {
-    match media.grant(vec![std::path::PathBuf::from(path)]).len() {
-        1 => Ok(()),
-        _ => Err("not a media file".into()),
-    }
-}
-
-/// For the probe's checks of the editor's own code: an empty scratch folder
-/// it may write its files into, as a folder picked for converted clips.
-#[tauri::command]
-fn probe_folder(exports: tauri::State<'_, export::Exports>) -> Result<String, String> {
-    let folder = std::env::temp_dir().join("magnetcut-probe").join("files");
-    if folder.exists() {
-        std::fs::remove_dir_all(&folder).map_err(|error| error.to_string())?;
-    }
-    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
-    let shown = folder
-        .to_str()
-        .map(str::to_owned)
-        .ok_or("not a UTF-8 path")?;
-    exports.add_folder(folder);
-    Ok(shown)
-}
-
-/// For the probe: the test films (apps/desktop/fixtures), given to the editor
-/// as if dropped. A camera's sort of film (x264, High, B-frames), a tiny one
-/// with B-frames, and one turned by its rotation.
-#[tauri::command]
-fn probe_fixtures(media: tauri::State<'_, media::MediaFiles>) -> Vec<media::DiskFileInfo> {
-    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures");
-    media.grant(vec![
-        fixtures.join("x264-320x180.mp4"),
-        fixtures.join("b-frames.mp4"),
-        fixtures.join("turned.mp4"),
-    ])
+/// Whether this run is the web view probe's (src/probe.rs): never a
+/// release's.
+fn probing() -> bool {
+    #[cfg(debug_assertions)]
+    return probe::probing();
+    #[cfg(not(debug_assertions))]
+    false
 }
 
 #[derive(Serialize)]
@@ -166,6 +112,8 @@ struct AppInfo {
     version: String,
     /// Whether this edition updates itself: not the App Store one.
     updates: bool,
+    /// Whether the probe runs, which the editor's checks wait for.
+    probing: bool,
 }
 
 /// What the About box and Settings show.
@@ -174,19 +122,26 @@ fn app_info(app: tauri::AppHandle) -> AppInfo {
     AppInfo {
         version: app.package_info().version.to_string(),
         updates: cfg!(feature = "updater"),
+        probing: probing(),
+    }
+}
+
+/// Whether `url` is the editor's own origin: the files built into the app
+/// (`tauri://localhost`, or `http://tauri.localhost` on Windows), or the dev
+/// server while it's the dev server's build.
+fn is_app_origin(url: &tauri::Url, dev_url: Option<&tauri::Url>) -> bool {
+    match url.scheme() {
+        "tauri" => true,
+        "http" if url.host_str() == Some("tauri.localhost") => url.port().is_none(),
+        _ => tauri::is_dev() && dev_url.is_some_and(|dev| dev.origin() == url.origin()),
     }
 }
 
 /// Whether the window may load `url`: only the app's own pages. A file or link
 /// dropped where the editor doesn't take it would otherwise open in its place,
 /// as in a browser.
-fn is_own_page(url: &tauri::Url) -> bool {
-    match url.scheme() {
-        "tauri" | "about" | "blob" | "data" => true,
-        // The dev server, and the app's origin on Windows.
-        "http" | "https" => matches!(url.host_str(), Some("localhost" | "tauri.localhost")),
-        _ => false,
-    }
+fn is_own_page(url: &tauri::Url, dev_url: Option<&tauri::Url>) -> bool {
+    matches!(url.scheme(), "about" | "blob" | "data") || is_app_origin(url, dev_url)
 }
 
 /// The editor's page is gone, reloading or with its window closed, and won't
@@ -211,7 +166,7 @@ fn come_forward(app: &AppHandle, args: &[String]) {
     if args.iter().any(|arg| arg == "--hidden") {
         return;
     }
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -234,7 +189,7 @@ fn main() {
     if let Some(code) = agent::cli::run(&args) {
         std::process::exit(code);
     }
-    let probing = std::env::var_os(PROBE_ENV).is_some();
+    let probing = probing();
     let mut builder = tauri::Builder::default();
     // One copy of the app at a time, as two would share the editor's storage:
     // another started (by the command line's agent modes, or opened again)
@@ -260,7 +215,9 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("own-pages")
-                .on_navigation(|_, url| is_own_page(url))
+                .on_navigation(|webview, url| {
+                    is_own_page(url, webview.config().build.dev_url.as_ref())
+                })
                 .build(),
         );
     #[cfg(feature = "updater")]
@@ -277,14 +234,23 @@ fn main() {
     }
     // The microphone, for recording a voice-over (docs/VOICEOVER.md), without
     // the web view asking as well: the system asks once, on macOS with the
-    // reason in Info.plist. The window shows only the app's own pages
-    // (is_own_page). Never the camera.
-    builder = builder.on_permission_request(|_, kind| match kind {
-        PermissionKind::Microphone => PermissionResponse::Allow,
+    // reason in Info.plist. For the editor's own page only, not another the
+    // window has been made to show. Never the camera.
+    builder = builder.on_permission_request(|webview, kind| match kind {
+        PermissionKind::Microphone => {
+            let own = webview
+                .url()
+                .is_ok_and(|url| is_app_origin(&url, webview.config().build.dev_url.as_ref()));
+            if own {
+                PermissionResponse::Allow
+            } else {
+                PermissionResponse::Deny
+            }
+        }
         PermissionKind::Camera => PermissionResponse::Deny,
         _ => PermissionResponse::Default,
     });
-    builder = builder.setup(|app| {
+    builder = builder.setup(move |app| {
         app.manage(media::MediaFiles::load(app.handle()));
         app.manage(export::Exports::default());
         app.manage(render::NativeExports::default());
@@ -292,19 +258,18 @@ fn main() {
         app.manage(speech::Speech::default());
         // For agents on their own: the app without its window.
         if std::env::args().any(|arg| arg == "--hidden")
-            && let Some(window) = app.get_webview_window("main")
+            && let Some(window) = app.get_webview_window(MAIN_WINDOW)
         {
             window.hide()?;
         }
         // Before the first page loads: the window exists, and with_webview
         // runs at once on the main thread, which serves the page.
         #[cfg(target_os = "macos")]
-        if let Some(window) = app.get_webview_window("main") {
+        if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
             window.with_webview(|webview| dropped::watch(webview.inner()))?;
         }
         #[cfg(target_os = "linux")]
-        if let Some(window) = app.get_webview_window("main") {
-            let probing = std::env::var_os(PROBE_ENV).is_some();
+        if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
             let accelerated = app.state::<graphics::Graphics>().accelerated();
             window.with_webview(move |webview| {
                 use webkit2gtk::WebViewExt;
@@ -326,7 +291,7 @@ fn main() {
         // Quit closes the window rather than ending the app, so the editor saves
         // first (its close handler); the app ends with its last window.
         if id == menu::QUIT {
-            match app.get_webview_window("main") {
+            match app.get_webview_window(MAIN_WINDOW) {
                 Some(window) => {
                     if let Err(error) = window.close() {
                         eprintln!("quit: {error}");
@@ -338,28 +303,24 @@ fn main() {
             return;
         }
         if menu::is_forwarded(id)
-            && let Err(error) = app.emit_to("main", "menu", id)
+            && let Err(error) = app.emit_to(MAIN_WINDOW, "menu", id)
         {
             eprintln!("menu: {error}");
         }
     });
     builder = builder.on_window_event(|window, event| {
-        if matches!(event, WindowEvent::Destroyed) && window.label() == "main" {
+        if matches!(event, WindowEvent::Destroyed) && window.label() == MAIN_WINDOW {
             page_gone(window.app_handle(), true);
         }
     });
 
-    let probe_script = probing.then(|| {
-        let microphone = std::env::var_os(PROBE_MICROPHONE_ENV).is_some();
-        let providers = std::env::var_os(PROBE_PROVIDERS_ENV).is_some();
-        format!(
-            "window.__magnetcutProbeMicrophone = {microphone};\nwindow.__magnetcutProbeProviders = {providers};\n{}",
-            include_str!("probe.js")
-        )
-    });
+    #[cfg(debug_assertions)]
+    let probe_script = probing.then(probe::script);
+    #[cfg(not(debug_assertions))]
+    let probe_script: Option<String> = None;
     builder = builder.on_page_load(move |webview, payload| match payload.event() {
         // A page reloading leaves what the last one was doing.
-        PageLoadEvent::Started if webview.label() == "main" => {
+        PageLoadEvent::Started if webview.label() == MAIN_WINDOW => {
             page_gone(webview.app_handle(), false);
         }
         PageLoadEvent::Finished => {
@@ -371,17 +332,24 @@ fn main() {
         }
         PageLoadEvent::Started => {}
     });
-    builder = if probing {
-        builder.invoke_handler(commands![
-            probe_report,
-            probe_export_paths,
-            probe_grant,
-            probe_folder,
-            probe_fixtures
-        ])
-    } else {
-        builder.invoke_handler(commands![])
-    };
+    #[cfg(debug_assertions)]
+    {
+        builder = if probing {
+            builder.invoke_handler(commands![
+                probe::probe_report,
+                probe::probe_export_paths,
+                probe::probe_grant,
+                probe::probe_folder,
+                probe::probe_fixtures
+            ])
+        } else {
+            builder.invoke_handler(commands![])
+        };
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        builder = builder.invoke_handler(commands![]);
+    }
     builder
         .build(context)
         .expect("error while running MagnetCut")
@@ -401,4 +369,53 @@ fn main() {
             }
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn url(text: &str) -> tauri::Url {
+        text.parse().unwrap()
+    }
+
+    #[test]
+    fn the_window_shows_only_the_apps_own_pages() {
+        let dev = url("http://localhost:3000");
+        for own in [
+            "tauri://localhost/editor?id=1",
+            "http://tauri.localhost/editor",
+            "about:blank",
+            "blob:tauri://localhost/1",
+        ] {
+            assert!(is_own_page(&url(own), Some(&dev)), "{own}");
+        }
+        for other in [
+            "http://tauri.localhost:8080/",
+            "https://example.com/",
+            "file:///etc/passwd",
+            "http://localhost:8080/",
+        ] {
+            assert!(!is_own_page(&url(other), Some(&dev)), "{other}");
+        }
+        // The dev server only in the dev server's build, as tests run.
+        assert_eq!(
+            is_own_page(&url("http://localhost:3000/editor"), Some(&dev)),
+            tauri::is_dev()
+        );
+    }
+
+    #[test]
+    fn only_the_editors_own_origin_may_use_the_microphone() {
+        assert!(is_app_origin(&url("tauri://localhost/editor"), None));
+        assert!(is_app_origin(&url("http://tauri.localhost/editor"), None));
+        for other in [
+            "about:blank",
+            "data:text/html,hi",
+            "blob:tauri://localhost/1",
+            "http://localhost:3000/",
+        ] {
+            assert!(!is_app_origin(&url(other), None), "{other}");
+        }
+    }
 }

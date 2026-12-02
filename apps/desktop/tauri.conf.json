@@ -22,7 +22,21 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval' blob:",
+        "worker-src": "'self' blob:",
+        "connect-src": "'self' ipc: http://ipc.localhost blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co https://fonts.googleapis.com https://fonts.gstatic.com https://*.ingest.de.sentry.io https://*.ingest.sentry.io",
+        "img-src": "'self' blob: data:",
+        "media-src": "'self' blob: data:",
+        "font-src": "'self' data: https://fonts.gstatic.com",
+        "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "frame-src": "'none'",
+        "form-action": "'none'"
+      },
+      "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
   "bundle": {

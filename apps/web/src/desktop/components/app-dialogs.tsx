@@ -10,6 +10,7 @@ import { useAppDialogsStore } from "../app-dialogs-store";
 import { announceExportEnd } from "../export-notice";
 import { openProjectFromDisk, saveProjectToDisk } from "../project-files";
 import { openOpenedFiles } from "../opened-files";
+import { getAppInfo } from "../app-info";
 import type { ProbeOptions } from "../probe-checks";
 import { checkForUpdatesIfDue, checkForUpdatesNow } from "../updates";
 import { AboutDialog } from "./about-dialog";
@@ -63,16 +64,21 @@ declare global {
 
 /**
  * The editor's own code, run by the web view probe in each system's web view
- * (apps/desktop/src/probe.js): loaded only when the probe asks.
+ * (apps/desktop/src/probe.js): only in the probe's runs, which the desktop
+ * app says, and loaded only when the probe asks.
  */
 function useProbeChecks() {
 	useEffect(() => {
-		if (!isTauri()) return;
-		window.__magnetcutProbe = async (options) => {
-			const { runProbeChecks } = await import("../probe-checks");
-			return runProbeChecks(options);
-		};
+		let isCurrent = true;
+		void getAppInfo().then((info) => {
+			if (!isCurrent || !info?.probing) return;
+			window.__magnetcutProbe = async (options) => {
+				const { runProbeChecks } = await import("../probe-checks");
+				return runProbeChecks(options);
+			};
+		});
 		return () => {
+			isCurrent = false;
 			delete window.__magnetcutProbe;
 		};
 	}, []);
