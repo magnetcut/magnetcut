@@ -1,7 +1,6 @@
 import type {
 	AudioElement,
 	VideoElement,
-	LibraryAudioElement,
 	RetimeConfig,
 	SceneTracks,
 } from "@/timeline";
@@ -184,45 +183,6 @@ export interface AudioClipSource {
 	crossfade?: AudioCrossfade;
 }
 
-async function fetchLibraryAudioClip({
-	element,
-	muted,
-	volume,
-}: {
-	element: LibraryAudioElement;
-	muted: boolean;
-	volume: number;
-}): Promise<AudioClipSource | null> {
-	try {
-		const response = await fetch(element.sourceUrl);
-		if (!response.ok) {
-			throw new Error(`Library audio fetch failed: ${response.status}`);
-		}
-
-		const blob = await response.blob();
-		const file = new File([blob], `${element.name}.mp3`, {
-			type: "audio/mpeg",
-		});
-
-		return {
-			timelineElement: element,
-			id: element.id,
-			sourceKey: element.id,
-			file,
-			startTime: element.startTime,
-			duration: element.duration,
-			trimStart: element.trimStart,
-			trimEnd: element.trimEnd,
-			volume,
-			muted,
-			retime: element.retime,
-		};
-	} catch (error) {
-		console.warn("Failed to fetch library audio:", error);
-		return null;
-	}
-}
-
 function collectMediaAudioClip({
 	element,
 	mediaAsset,
@@ -262,7 +222,6 @@ export async function collectAudioClips({
 		mediaAssets.map((asset) => [asset.id, asset]),
 	);
 	const crossfades = getAudioCrossfades({ tracks });
-	const pendingLibraryClips: Array<Promise<AudioClipSource | null>> = [];
 
 	for (const track of orderedTracks) {
 		const isTrackMuted = canTrackHaveAudio(track) && track.muted;
@@ -283,23 +242,21 @@ export async function collectAudioClips({
 			});
 
 			if (element.type === "audio") {
-				if (element.sourceType === "upload") {
-					const mediaAsset = mediaMap.get(element.mediaId);
-					if (!mediaAsset) continue;
+				// A library clip, from an old upstream project, has no file: it's
+				// silent, as a clip whose media is missing. Its URL isn't fetched,
+				// as a project file someone sends could point it anywhere.
+				if (element.sourceType !== "upload") continue;
+				const mediaAsset = mediaMap.get(element.mediaId);
+				if (!mediaAsset) continue;
 
-					clips.push(
-						collectMediaAudioClip({
-							element,
-							mediaAsset,
-							muted,
-							volume,
-						}),
-					);
-				} else {
-					pendingLibraryClips.push(
-						fetchLibraryAudioClip({ element, muted, volume }),
-					);
-				}
+				clips.push(
+					collectMediaAudioClip({
+						element,
+						mediaAsset,
+						muted,
+						volume,
+					}),
+				);
 				continue;
 			}
 
@@ -317,11 +274,6 @@ export async function collectAudioClips({
 				}
 			}
 		}
-	}
-
-	const resolvedLibraryClips = await Promise.all(pendingLibraryClips);
-	for (const clip of resolvedLibraryClips) {
-		if (clip) clips.push(clip);
 	}
 
 	return clips;

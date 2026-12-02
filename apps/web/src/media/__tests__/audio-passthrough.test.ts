@@ -16,6 +16,14 @@ const film: MediaAsset = {
 	hasAudio: true,
 };
 
+const song: MediaAsset = {
+	id: "song",
+	name: "song.mp3",
+	type: "audio",
+	file: new File([], "song.mp3"),
+	duration: 5,
+};
+
 function filmClip(overrides: Partial<VideoElement> = {}): VideoElement {
 	return {
 		id: "v",
@@ -63,7 +71,7 @@ function find({
 }) {
 	return findPassthroughClip({
 		tracks,
-		mediaAssets: [film],
+		mediaAssets: [film, song],
 		duration: seconds(duration),
 	});
 }
@@ -109,8 +117,8 @@ describe("findPassthroughClip", () => {
 		const music: AudioElement = {
 			id: "m",
 			type: "audio",
-			sourceType: "library",
-			sourceUrl: "https://example.invalid/music.mp3",
+			sourceType: "upload",
+			mediaId: "song",
 			name: "music",
 			startTime: seconds(10),
 			duration: seconds(5),

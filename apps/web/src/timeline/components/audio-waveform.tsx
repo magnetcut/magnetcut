@@ -45,9 +45,7 @@ function sampleGainAtClipTime({
 
 interface AudioWaveformProps {
 	sourceKey: string;
-	sourceFile?: MediaFile;
-	audioUrl?: string;
-	audioBuffer?: AudioBuffer;
+	sourceFile: MediaFile;
 	gainSamples?: number[];
 	/** The clip's fades, drawn in its bars. */
 	fades?: ClipFades | null;
@@ -63,8 +61,6 @@ interface AudioWaveformProps {
 export function AudioWaveform({
 	sourceKey,
 	sourceFile,
-	audioUrl,
-	audioBuffer,
 	gainSamples,
 	fades = null,
 	pixelsPerSecond,
@@ -283,12 +279,7 @@ export function AudioWaveform({
 		clearCanvas();
 
 		void waveformCache
-			.getSourceSummary({
-				sourceKey,
-				audioBuffer,
-				sourceFile,
-				audioUrl,
-			})
+			.getSourceSummary({ sourceKey, sourceFile })
 			.then((summary) => {
 				if (isCancelled) {
 					return;
@@ -307,7 +298,7 @@ export function AudioWaveform({
 		return () => {
 			isCancelled = true;
 		};
-	}, [audioBuffer, audioUrl, clearCanvas, drawVisible, sourceFile, sourceKey]);
+	}, [clearCanvas, drawVisible, sourceFile, sourceKey]);
 
 	useLayoutEffect(() => {
 		drawVisible();

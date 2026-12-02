@@ -49,7 +49,7 @@ const DECODER_WARMUP_SECONDS = 0.1;
 
 /** A clip whose sound is in the mix, and where it falls in samples. */
 interface MixClip extends MixedAudioClip {
-	asset: MediaAsset | null;
+	asset: MediaAsset;
 	firstSample: number;
 	endSample: number;
 }
@@ -270,34 +270,6 @@ async function openAssetSound({
 	return new WholeSound({ buffer });
 }
 
-async function openClipSound({
-	clip,
-	sampleRate,
-	context,
-}: {
-	clip: MixClip;
-	sampleRate: number;
-	context: BaseAudioContext;
-}): Promise<ClipSound | null> {
-	const element = clip.timelineElement;
-	if (element.type === "audio" && element.sourceType === "library") {
-		if (element.buffer) return new WholeSound({ buffer: element.buffer });
-		const response = await fetch(element.sourceUrl);
-		if (!response.ok) {
-			throw new Error(`Library audio fetch failed: ${response.status}`);
-		}
-		const buffer = await context.decodeAudioData(await response.arrayBuffer());
-		return new WholeSound({ buffer });
-	}
-	if (!clip.asset) return null;
-	return openAssetSound({
-		asset: clip.asset,
-		from: Math.max(0, clip.trimStart - DECODER_WARMUP_SECONDS),
-		sampleRate,
-		context,
-	});
-}
-
 async function openClip({
 	clip,
 	sampleRate,
@@ -308,7 +280,12 @@ async function openClip({
 	context: BaseAudioContext;
 }): Promise<OpenClip | null> {
 	try {
-		const sound = await openClipSound({ clip, sampleRate, context });
+		const sound = await openAssetSound({
+			asset: clip.asset,
+			from: Math.max(0, clip.trimStart - DECODER_WARMUP_SECONDS),
+			sampleRate,
+			context,
+		});
 		if (!sound) return null;
 		const { retime, trimStart, duration } = clip;
 		const effects = readAudioEffects({
@@ -374,9 +351,10 @@ function collectMixClips({
 		mediaAssets,
 	})) {
 		if (isElementMuted({ element })) continue;
-		const isLibrary =
-			element.type === "audio" && element.sourceType === "library";
-		if (!isLibrary && !mediaAsset) continue;
+		// A library clip, from an old upstream project, has no media: it's
+		// silent. Its URL isn't fetched, as a project file someone sends could
+		// point it anywhere.
+		if (!mediaAsset) continue;
 		if (
 			element.type === "video" &&
 			!(mediaAsset && mediaSupportsAudio({ media: mediaAsset }))
@@ -390,7 +368,7 @@ function collectMixClips({
 		const firstSample = Math.floor(timing.startTime * sampleRate);
 		clips.push({
 			timelineElement: element,
-			asset: isLibrary ? null : mediaAsset,
+			asset: mediaAsset,
 			...timing,
 			volume: resolveEffectiveAudioGain({
 				element,
@@ -449,7 +427,7 @@ export function findPassthroughClip({
 		!hasAnimatedVolume({ element }) &&
 		readClipFades({ element }) === null &&
 		readAudioEffects({ params: element.params }) === null;
-	if (!clip.asset || !isUnchanged) return null;
+	if (!isUnchanged) return null;
 	return {
 		asset: clip.asset,
 		end: Math.min(clip.startTime + clip.duration, duration / TICKS_PER_SECOND),

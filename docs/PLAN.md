@@ -27,9 +27,10 @@ Not for iOS or Android.
   privacy), the onboarding and the mobile gate. Next.js builds a static export for Tauri;
   `/editor/[id]` is `/editor?id=`. What's left that reaches the network, only when used:
   Google Fonts (the font picker), Hugging Face (Whisper models, and the face and plate
-  detection models, once each), jsDelivr (the runtime transformers.js runs Whisper with, once),
-  Brandfetch (platform logos in the safe-area guides; to be bundled instead), and ElevenLabs
-  and OpenAI (voices for the subtitles, with the user's own key; docs/VOICEOVER.md).
+  detection models, once each), and ElevenLabs and OpenAI (voices for the subtitles, with the
+  user's own key; docs/VOICEOVER.md). The ONNX Runtime transformers.js runs Whisper with is
+  the app's own copy: transformers.js would fetch it from jsDelivr, so the transcription worker
+  points it at the bundled files.
 - **Updates, as in MyDiskIsFull.** The direct download checks
   `github.com/magnetcut/magnetcut/releases/latest/download/latest.json` once a day (Tauri's
   updater plugin, the cross-platform counterpart of Sparkle). The feed is a hint: an update

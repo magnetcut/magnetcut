@@ -169,15 +169,6 @@ export class InsertElementCommand extends Command {
 			return false;
 		}
 
-		if (
-			element.type === "audio" &&
-			element.sourceType === "library" &&
-			!element.sourceUrl
-		) {
-			console.error("Library audio element must have sourceUrl");
-			return false;
-		}
-
 		if (element.type === "sticker" && !element.stickerId) {
 			console.error("Sticker element must have stickerId");
 			return false;

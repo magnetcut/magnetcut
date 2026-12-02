@@ -53,10 +53,7 @@ export class RemoveMediaAssetCommand extends Command {
 
 		videoCache.clearVideo({ mediaId: this.assetId });
 		waveformCache.clearSource({
-			sourceKey: buildWaveformSourceKey({
-				kind: "media",
-				id: this.assetId,
-			}),
+			sourceKey: buildWaveformSourceKey({ id: this.assetId }),
 		});
 
 		editor.media.setAssets({

@@ -46,14 +46,9 @@ export interface SourceWaveformSummary {
 	amplitudes: Float32Array;
 }
 
-export function buildWaveformSourceKey({
-	kind,
-	id,
-}: {
-	kind: "media" | "library";
-	id: string;
-}): string {
-	return `${kind}:${id}`;
+/** A media file's key in the waveform cache. */
+export function buildWaveformSourceKey({ id }: { id: string }): string {
+	return `media:${id}`;
 }
 
 export function buildSourceWaveformSummary({
