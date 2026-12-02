@@ -15,12 +15,12 @@ import { nameTake, VoiceRecorder } from "./recorder";
  */
 
 /** The track takes go on. */
-export const VOICEOVER_TRACK_NAME = "Voice-over";
+const VOICEOVER_TRACK_NAME = "Voice-over";
 /** Isolate voice: Reduce noise (docs/AUDIO-EFFECTS.md) at this strength. */
-export const ISOLATE_STRENGTH = 0.85;
+const ISOLATE_STRENGTH = 0.85;
 const COUNT_IN = 3;
 
-export type RecordingStatus =
+type RecordingStatus =
 	| "off"
 	| "opening"
 	| "ready"
@@ -132,6 +132,42 @@ export async function closeMicrophone(): Promise<void> {
 	generation += 1;
 	set({ recorder: null, status: "off" });
 	await recorder?.close();
+}
+
+/** A microphone, or its processing, picked: opened again with them if it's
+ * open, or kept for when it's opened. */
+export function chooseMicrophone({
+	deviceId,
+	processing,
+}: {
+	deviceId: string | undefined;
+	processing: boolean;
+}): void {
+	const { status } = get();
+	if (status === "ready" || status === "opening") {
+		void openMicrophone({ deviceId, processing });
+	} else {
+		set({ deviceId, processing });
+	}
+}
+
+/** Isolate the voice, for the takes from now on. */
+export function setIsolate({ isolate }: { isolate: boolean }): void {
+	set({ isolate });
+}
+
+/** The timeline while recording: muted, or heard in headphones. */
+export function setMonitor({
+	monitor,
+}: {
+	monitor: RecordingState["monitor"];
+}): void {
+	set({ monitor });
+}
+
+/** Shown under the Record button until the microphone is opened again. */
+export function setRecordingError({ error }: { error: string }): void {
+	set({ error });
 }
 
 /** After a 3-2-1, records from the playhead with the timeline playing. */

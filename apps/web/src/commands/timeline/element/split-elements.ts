@@ -1,11 +1,7 @@
-import {
-	Command,
-	createElementSelectionResult,
-	type CommandResult,
-} from "@/commands/base-command";
-import type { SceneTracks, TimelineElement } from "@/timeline";
+import type { CommandResult } from "@/commands/base-command";
+import { ReplayableTracksCommand } from "@/commands/timeline/replayable-tracks";
+import type { TimelineElement } from "@/timeline";
 import { generateUUID } from "@/utils/id";
-import { EditorCore } from "@/core";
 import { isRetimableElement } from "@/timeline";
 import { splitAnimationsAtTime } from "@/animation";
 import { getSourceSpanAtClipTime } from "@/retime";
@@ -18,9 +14,7 @@ import {
 	subMediaTime,
 } from "@/wasm";
 
-export class SplitElementsCommand extends Command {
-	private savedState: SceneTracks | null = null;
-	private madeState: SceneTracks | null = null;
+export class SplitElementsCommand extends ReplayableTracksCommand {
 	private rightSideElements: { trackId: string; elementId: string }[] = [];
 	private readonly elements: { trackId: string; elementId: string }[];
 	private readonly splitTime: MediaTime;
@@ -46,8 +40,7 @@ export class SplitElementsCommand extends Command {
 	}
 
 	execute(): CommandResult | undefined {
-		const editor = EditorCore.getInstance();
-		this.savedState = editor.scenes.getActiveScene().tracks;
+		const savedState = this.startTracks();
 		this.rightSideElements = [];
 		// Each split clip's id, to its right half's: the half that ends where it did.
 		const ends = new Map<string, string>();
@@ -207,43 +200,17 @@ export class SplitElementsCommand extends Command {
 
 		const updatedTracks = followSplitEnds({
 			tracks: {
-				overlay: this.savedState.overlay.map((track) => splitTrack(track)),
-				main: splitTrack(this.savedState.main),
-				audio: this.savedState.audio.map((track) => splitTrack(track)),
+				overlay: savedState.overlay.map((track) => splitTrack(track)),
+				main: splitTrack(savedState.main),
+				audio: savedState.audio.map((track) => splitTrack(track)),
 			},
 			ends,
 		});
 
-		this.madeState = updatedTracks;
-		editor.timeline.updateTracks(updatedTracks);
-		return this.getSelectionResult();
+		return this.finishTracks({ tracks: updatedTracks });
 	}
 
-	undo(): void {
-		if (this.savedState) {
-			const editor = EditorCore.getInstance();
-			editor.timeline.updateTracks(this.savedState);
-		}
-	}
-
-	/** The halves as the first split made them: the steps after it in the
-	 * history refer to their ids. */
-	redo(): CommandResult | undefined {
-		const editor = EditorCore.getInstance();
-		if (
-			!this.madeState ||
-			editor.scenes.getActiveScene().tracks !== this.savedState
-		) {
-			return this.execute();
-		}
-		editor.timeline.updateTracks(this.madeState);
-		return this.getSelectionResult();
-	}
-
-	private getSelectionResult(): CommandResult | undefined {
-		if (this.rightSideElements.length > 0) {
-			return createElementSelectionResult(this.rightSideElements);
-		}
-		return undefined;
+	protected getMadeElements(): { trackId: string; elementId: string }[] {
+		return this.rightSideElements;
 	}
 }

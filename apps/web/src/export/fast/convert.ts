@@ -1,26 +1,20 @@
 import {
-	ALL_FORMATS,
-	BufferTarget,
 	canEncodeAudio,
 	canEncodeVideo,
-	Conversion,
-	Input,
-	Output,
 	QUALITY_HIGH,
-	StreamTarget,
 	VideoSample,
 	type ConversionAudioOptions,
 	type ConversionVideoOptions,
+	type Input,
 	type Quality,
 } from "mediabunny";
 import type { ExportFormat } from "@/export";
-import { adoptSavedFile, openFolderFile } from "@/export/disk-target";
 import { createOutputFormat } from "@/export/output-format";
-import { createMediaSource, type MediaFile } from "@/media/disk-file";
+import { convertMediaFile } from "@/media/conversion";
+import type { MediaFile } from "@/media/disk-file";
 import { checkEncoderColour, readWrittenColour } from "@/media/encoder-colour";
 import { canWriteColour, resolveVideoColour, rgbaToI420 } from "@/media/yuv";
 import { getSourceTimeAtClipTime } from "@/retime";
-import { FILE_CHUNK_SIZE } from "@/services/renderer/scene-exporter";
 import type { VideoElement } from "@/timeline";
 import { TICKS_PER_SECOND } from "@/wasm";
 import type { ConformFile, ConformSound, ConformTarget } from "./conform";
@@ -38,13 +32,6 @@ export const CONFORM_FIT_NAMES: Record<ConformFit, string> = {
 	contain: "Black bars",
 	cover: "Fill, cropped",
 	fill: "Stretched",
-};
-
-const MIME_TYPES: Record<ExportFormat, string> = {
-	mp4: "video/mp4",
-	mov: "video/quicktime",
-	mkv: "video/x-matroska",
-	webm: "video/webm",
 };
 
 /** Seconds kept on each side of the part used, so a clip can still be trimmed out a little. */
@@ -416,86 +403,40 @@ export async function convertFile({
 		part,
 		format,
 	});
-	const input = new Input({
-		source: createMediaSource({ file: file.asset.file }),
-		formats: ALL_FORMATS,
+	return convertMediaFile({
+		file: file.asset.file,
+		name,
+		format,
+		folder,
+		choose: async ({ input }) => {
+			const choice = await chooseColourInput({ target, colour });
+			return {
+				video: {
+					codec: target.codec,
+					width: target.width,
+					height: target.height,
+					fit,
+					bitrate: await chooseBitrate({ input, target }),
+					forceTranscode: true,
+					allowRotationMetadata: false,
+					process:
+						choice.input === "yuv"
+							? makeColourProcess({
+									colour,
+									samples: choice.samples,
+									width: target.width,
+									height: target.height,
+								})
+							: undefined,
+				},
+				audio: await chooseAudio({ sound }),
+				trim: part ? { start: part.start, end: part.end } : undefined,
+			};
+		},
+		signal,
+		onProgress,
+		fileName: file.asset.name,
+		nothingToConvert: "no track to convert",
+		emptyMessage: `"${file.asset.name}" came out empty.`,
 	});
-	const opened = folder ? await openFolderFile({ folder, name }) : null;
-	// mediabunny closes its stream when it's done and when it's cancelled: the
-	// file is kept only once the conversion has finished.
-	const writer = opened?.file.writable.getWriter();
-	const destination = writer
-		? new StreamTarget(
-				new WritableStream({
-					write: (chunk) => writer.write(chunk),
-				}),
-				{ chunked: true, chunkSize: FILE_CHUNK_SIZE },
-			)
-		: new BufferTarget();
-	try {
-		// WebKit's H.264 says it's full range when it isn't (media/encoder-colour.ts).
-		checkEncoderColour();
-		const output = new Output({
-			format: createOutputFormat({ format, isStreamed: !!writer }),
-			target: destination,
-		});
-		const choice = await chooseColourInput({ target, colour });
-		const conversion = await Conversion.init({
-			input,
-			output,
-			video: {
-				codec: target.codec,
-				width: target.width,
-				height: target.height,
-				fit,
-				bitrate: await chooseBitrate({ input, target }),
-				forceTranscode: true,
-				allowRotationMetadata: false,
-				process:
-					choice.input === "yuv"
-						? makeColourProcess({
-								colour,
-								samples: choice.samples,
-								width: target.width,
-								height: target.height,
-							})
-						: undefined,
-			},
-			audio: await chooseAudio({ sound }),
-			trim: part ? { start: part.start, end: part.end } : undefined,
-			showWarnings: false,
-		});
-		if (!conversion.isValid) {
-			const reasons = conversion.discardedTracks.map(({ reason }) => reason);
-			throw new Error(
-				`"${file.asset.name}" can't be converted here (${reasons.join(", ") || "no track to convert"}).`,
-			);
-		}
-		const cancel = () => void conversion.cancel();
-		signal?.addEventListener("abort", cancel, { once: true });
-		conversion.onProgress = (progress) => onProgress?.(progress);
-		try {
-			await conversion.execute();
-		} finally {
-			signal?.removeEventListener("abort", cancel);
-		}
-		if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
-
-		if (writer && opened) {
-			await writer.close();
-			return await adoptSavedFile({ path: opened.path });
-		}
-		const buffer =
-			destination instanceof BufferTarget ? destination.buffer : null;
-		if (!buffer) throw new Error(`"${file.asset.name}" came out empty.`);
-		return new File([buffer], name, {
-			type: MIME_TYPES[format],
-		});
-	} catch (error) {
-		writer?.releaseLock();
-		await opened?.file.discard();
-		throw error;
-	} finally {
-		input.dispose();
-	}
 }

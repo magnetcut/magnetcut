@@ -1,11 +1,7 @@
-import {
-	Command,
-	createElementSelectionResult,
-	type CommandResult,
-} from "@/commands/base-command";
-import type { SceneTracks, TimelineElement } from "@/timeline";
+import type { CommandResult } from "@/commands/base-command";
+import { ReplayableTracksCommand } from "@/commands/timeline/replayable-tracks";
+import type { TimelineElement } from "@/timeline";
 import { generateUUID } from "@/utils/id";
-import { EditorCore } from "@/core";
 import { applyPlacement, resolveTrackPlacement } from "@/timeline/placement";
 import { cloneAnimations } from "@/animation";
 import type { MediaTime } from "@/wasm";
@@ -14,10 +10,8 @@ interface DuplicateElementsParams {
 	elements: { trackId: string; elementId: string }[];
 }
 
-export class DuplicateElementsCommand extends Command {
+export class DuplicateElementsCommand extends ReplayableTracksCommand {
 	private duplicatedElements: { trackId: string; elementId: string }[] = [];
-	private savedState: SceneTracks | null = null;
-	private madeState: SceneTracks | null = null;
 	private elements: DuplicateElementsParams["elements"];
 
 	constructor({ elements }: DuplicateElementsParams) {
@@ -26,16 +20,15 @@ export class DuplicateElementsCommand extends Command {
 	}
 
 	execute(): CommandResult | undefined {
-		const editor = EditorCore.getInstance();
-		this.savedState = editor.scenes.getActiveScene().tracks;
+		const savedState = this.startTracks();
 		this.duplicatedElements = [];
 
-		let updatedTracks = this.savedState;
+		let updatedTracks = savedState;
 
 		for (const track of [
-			...this.savedState.overlay,
-			this.savedState.main,
-			...this.savedState.audio,
+			...savedState.overlay,
+			savedState.main,
+			...savedState.audio,
 		]) {
 			const elementsToDuplicate = this.elements.filter(
 				(elementEntry) => elementEntry.trackId === track.id,
@@ -94,37 +87,11 @@ export class DuplicateElementsCommand extends Command {
 			}
 		}
 
-		this.madeState = updatedTracks;
-		editor.timeline.updateTracks(updatedTracks);
-		return this.getSelectionResult();
+		return this.finishTracks({ tracks: updatedTracks });
 	}
 
-	undo(): void {
-		if (this.savedState) {
-			const editor = EditorCore.getInstance();
-			editor.timeline.updateTracks(this.savedState);
-		}
-	}
-
-	/** The copies as the first run made them: the steps after it in the
-	 * history refer to their ids. */
-	redo(): CommandResult | undefined {
-		const editor = EditorCore.getInstance();
-		if (
-			!this.madeState ||
-			editor.scenes.getActiveScene().tracks !== this.savedState
-		) {
-			return this.execute();
-		}
-		editor.timeline.updateTracks(this.madeState);
-		return this.getSelectionResult();
-	}
-
-	private getSelectionResult(): CommandResult | undefined {
-		if (this.duplicatedElements.length > 0) {
-			return createElementSelectionResult(this.duplicatedElements);
-		}
-		return undefined;
+	protected getMadeElements(): { trackId: string; elementId: string }[] {
+		return this.duplicatedElements;
 	}
 
 	getDuplicatedElements(): { trackId: string; elementId: string }[] {

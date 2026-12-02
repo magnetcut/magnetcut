@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
@@ -28,15 +28,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAppDialogsStore } from "@/desktop/app-dialogs-store";
 import { useEditor } from "@/editor/use-editor";
 import { canReadDiskFiles } from "@/media/disk-file";
-import { getSubtitleTracks } from "@/subtitles/track";
 import { mediaTimeFromSeconds } from "@/wasm";
 import { listInputs } from "../recorder";
 import {
 	cancelCountIn,
 	changeVoiceFolder,
+	chooseMicrophone,
 	closeMicrophone,
 	ensureVoiceFolder,
 	openMicrophone,
+	setIsolate,
+	setMonitor,
+	setRecordingError,
 	startTake,
 	stopTake,
 	useRecordingStore,
@@ -45,17 +48,15 @@ import {
 	MAX_SPEED_UP,
 	SPEECH_PROVIDERS,
 	SPOKEN_TRACK_NAME,
-	listCuesToSend,
-	listCuesToSpeak,
-	speakCues,
-	speechApi,
 	spokenTrackName,
-	type SpeakResult,
-	type SpeechChoice,
-	type SpeechModel,
-	type SpeechProvider,
-	type SpeechVoice,
 } from "../speech";
+import {
+	useCuesToSpeak,
+	useSpeakRun,
+	useSpeechChoice,
+	useSpeechProvider,
+	useSubtitleTrack,
+} from "./use-speak-subtitles";
 
 /** The Voice-over tab (docs/VOICEOVER.md): a take from the microphone, or the subtitles spoken. */
 export function VoiceoverView() {
@@ -153,7 +154,7 @@ function RecordSection() {
 	useEffect(() => {
 		if (!isDesktop) return;
 		ensureVoiceFolder().catch((reason: unknown) =>
-			useRecordingStore.setState({ error: String(reason) }),
+			setRecordingError({ error: String(reason) }),
 		);
 	}, [isDesktop]);
 
@@ -191,26 +192,6 @@ function RecordSection() {
 		[],
 	);
 
-	const reopen = ({
-		nextDevice,
-		nextProcessing,
-	}: {
-		nextDevice: string | undefined;
-		nextProcessing: boolean;
-	}) => {
-		if (status === "ready" || status === "opening") {
-			void openMicrophone({
-				deviceId: nextDevice,
-				processing: nextProcessing,
-			});
-		} else {
-			useRecordingStore.setState({
-				deviceId: nextDevice,
-				processing: nextProcessing,
-			});
-		}
-	};
-
 	const microphones = inputs.filter(
 		(input) =>
 			input.deviceId !== "" &&
@@ -230,9 +211,9 @@ function RecordSection() {
 							value={deviceId ?? SYSTEM_DEVICE}
 							disabled={isTaking}
 							onValueChange={(value) =>
-								reopen({
-									nextDevice: value === SYSTEM_DEVICE ? undefined : value,
-									nextProcessing: processing,
+								chooseMicrophone({
+									deviceId: value === SYSTEM_DEVICE ? undefined : value,
+									processing,
 								})
 							}
 						>
@@ -284,9 +265,7 @@ function RecordSection() {
 					label="Isolate the voice"
 					hint="Turns on Reduce noise for the take: its Audio tab changes it."
 					checked={isolate}
-					onCheckedChange={(checked) =>
-						useRecordingStore.setState({ isolate: checked })
-					}
+					onCheckedChange={(checked) => setIsolate({ isolate: checked })}
 				/>
 				<SwitchField
 					id="voiceover-monitor"
@@ -295,9 +274,7 @@ function RecordSection() {
 					checked={monitor === "heard"}
 					disabled={isTaking}
 					onCheckedChange={(checked) =>
-						useRecordingStore.setState({
-							monitor: checked ? "heard" : "muted",
-						})
+						setMonitor({ monitor: checked ? "heard" : "muted" })
 					}
 				/>
 				<SwitchField
@@ -307,7 +284,7 @@ function RecordSection() {
 					checked={processing}
 					disabled={isTaking}
 					onCheckedChange={(checked) =>
-						reopen({ nextDevice: deviceId, nextProcessing: checked })
+						chooseMicrophone({ deviceId, processing: checked })
 					}
 				/>
 
@@ -436,173 +413,34 @@ function SpeakSection() {
 	);
 }
 
-interface ProviderData {
-	provider: SpeechProvider;
-	voices: SpeechVoice[];
-	models: SpeechModel[];
-	quota: { used: number; limit: number } | null;
-}
-
 function SpeakFields() {
 	const editor = useEditor();
-	const tracks = useEditor((e) =>
-		getSubtitleTracks({ tracks: e.scenes.getActiveScene().tracks }),
-	);
-	const assets = useEditor((e) => e.media.getAssets());
-	const openDialog = useAppDialogsStore((state) => state.openDialog);
 	const setOpenDialog = useAppDialogsStore((state) => state.setOpenDialog);
 	const setActiveTab = useAssetsPanelStore((state) => state.setActiveTab);
-	const [trackId, setTrackId] = useState<string | null>(null);
-	const [provider, setProvider] = useState<SpeechProvider>("system");
-	const [keys, setKeys] = useState<Record<
-		Exclude<SpeechProvider, "system">,
-		boolean
-	> | null>(null);
-	const [data, setData] = useState<ProviderData | null>(null);
-	const [loadError, setLoadError] = useState<{
-		provider: SpeechProvider;
-		message: string;
-	} | null>(null);
-	const [pickedVoice, setPickedVoice] = useState<string | null>(null);
-	const [pickedModel, setPickedModel] = useState<string | null>(null);
-	const [instructions, setInstructions] = useState("");
-	const [run, setRun] = useState<{
-		index: number;
-		count: number;
-		controller: AbortController;
-	} | null>(null);
-	const [result, setResult] = useState<SpeakResult | null>(null);
-
-	const track = tracks.find(({ id }) => id === trackId) ?? tracks[0] ?? null;
-	const hasKey = provider === "system" || keys?.[provider] === true;
-
-	// The keys, read again whenever Settings closes.
-	useEffect(() => {
-		if (openDialog !== null) return;
-		let isCurrent = true;
-		speechApi
-			.keys()
-			.then((found) => {
-				if (isCurrent) setKeys(found);
-			})
-			.catch((reason: unknown) => {
-				if (isCurrent) {
-					setLoadError({ provider, message: String(reason) });
-				}
-			});
-		return () => {
-			isCurrent = false;
-		};
-	}, [openDialog, provider]);
-
-	// The provider's voices, models and quota: asked for once it's picked.
-	useEffect(() => {
-		if (!hasKey) return;
-		let isCurrent = true;
-		Promise.all([
-			speechApi.voices({ provider }),
-			speechApi.models({ provider }),
-			speechApi.quota({ provider }),
-		])
-			.then(([voices, models, quota]) => {
-				if (!isCurrent) return;
-				setData({ provider, voices, models, quota });
-				setLoadError((current) =>
-					current?.provider === provider ? null : current,
-				);
-			})
-			.catch((reason: unknown) => {
-				if (isCurrent) setLoadError({ provider, message: String(reason) });
-			});
-		return () => {
-			isCurrent = false;
-		};
-	}, [provider, hasKey]);
-
-	const loaded = data?.provider === provider ? data : null;
-	const error = loadError?.provider === provider ? loadError.message : null;
-	const voices = loaded?.voices ?? [];
-	const voice =
-		pickedVoice !== null && voices.some(({ id }) => id === pickedVoice)
-			? pickedVoice
-			: provider === "system"
-				? ""
-				: (voices[0]?.id ?? null);
-	const model =
-		pickedModel !== null &&
-		(loaded?.models ?? []).some(({ id }) => id === pickedModel)
-			? pickedModel
-			: null;
-	const spokenInstructions =
-		provider === "openai" && instructions.trim() ? instructions.trim() : null;
-
-	const choice: SpeechChoice | null = useMemo(
-		() =>
-			loaded && voice !== null
-				? { provider, voice, model, instructions: spokenInstructions }
-				: null,
-		[loaded, provider, voice, model, spokenInstructions],
-	);
-	const cues = useMemo(
-		() =>
-			track && choice
-				? listCuesToSpeak({ track, choice, mediaAssets: assets })
-				: [],
-		[track, choice, assets],
-	);
-	const toSend = listCuesToSend({ cues });
-	const characters = toSend.reduce((sum, { text }) => sum + text.length, 0);
+	const { tracks, track, setTrackId } = useSubtitleTrack();
+	const { provider, setProvider, keys, hasKey, loaded, error, refreshQuota } =
+		useSpeechProvider();
+	const {
+		voices,
+		voice,
+		model,
+		instructions,
+		choice,
+		setPickedVoice,
+		setPickedModel,
+		setInstructions,
+	} = useSpeechChoice({ provider, loaded });
+	const { cues, toSend, characters } = useCuesToSpeak({ track, choice });
 	const providerName =
 		SPEECH_PROVIDERS.find(({ value }) => value === provider)?.label ?? provider;
 	const chosenVoice = voices.find(({ id }) => id === voice);
 	const trackName = track ? spokenTrackName({ track }) : SPOKEN_TRACK_NAME;
-
-	const speak = async () => {
-		if (!choice || cues.length === 0) return;
-		const controller = new AbortController();
-		setResult(null);
-		setRun({ index: 0, count: cues.length, controller });
-		try {
-			const folder = await ensureVoiceFolder();
-			if (!folder) throw new Error("There's no folder for the spoken cues.");
-			const outcome = await speakCues({
-				editor,
-				cues,
-				choice,
-				folder,
-				trackName,
-				signal: controller.signal,
-				onProgress: ({ index, count }) => setRun({ index, count, controller }),
-			});
-			setResult(outcome);
-			const placed = outcome.spoken + outcome.reused;
-			if (outcome.cancelled) {
-				toast(`Stopped: ${placed} of ${cues.length} cues are on the timeline`);
-			} else {
-				toast.success(
-					`${placed} cues on the "${trackName}" track${
-						outcome.reused > 0 ? `, ${outcome.reused} spoken before` : ""
-					}`,
-				);
-			}
-		} catch (reason) {
-			toast.error("Speaking the subtitles stopped", {
-				description: `${String(reason)} The cues spoken so far are on the timeline.`,
-			});
-		} finally {
-			setRun(null);
-			if (provider === "elevenlabs") {
-				speechApi
-					.quota({ provider })
-					.then((quota) =>
-						setData((current) =>
-							current?.provider === provider ? { ...current, quota } : current,
-						),
-					)
-					.catch(() => undefined);
-			}
-		}
-	};
+	const { run, result, clearResult, speak } = useSpeakRun({
+		cues,
+		choice,
+		trackName,
+		refreshQuota,
+	});
 
 	if (tracks.length === 0) {
 		return (
@@ -657,7 +495,7 @@ function SpeakFields() {
 							);
 							if (!next) return;
 							setProvider(next.value);
-							setResult(null);
+							clearResult();
 						}}
 					>
 						<SelectTrigger className="w-full min-w-0">
