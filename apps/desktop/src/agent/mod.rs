@@ -474,12 +474,16 @@ struct Slot(Arc<AtomicUsize>);
 impl Slot {
     /// A place among `limit`, if one's free.
     fn take(count: &Arc<AtomicUsize>, limit: usize) -> Option<Self> {
-        count
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |open| {
-                (open < limit).then_some(open + 1)
-            })
-            .ok()?;
-        Some(Self(Arc::clone(count)))
+        let mut open = count.load(Ordering::Acquire);
+        loop {
+            if open >= limit {
+                return None;
+            }
+            match count.compare_exchange_weak(open, open + 1, Ordering::AcqRel, Ordering::Acquire) {
+                Ok(_) => return Some(Self(Arc::clone(count))),
+                Err(now) => open = now,
+            }
+        }
     }
 }
 
