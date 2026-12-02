@@ -11,30 +11,35 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager, State};
-use tauri_plugin_dialog::DialogExt;
 
 use crate::activity::Activity;
-use crate::dialog::AnyCaseFilter;
+use crate::dialog::{self, AnyCaseFilter};
 use crate::media::{DiskFileInfo, MediaFiles};
-use crate::render::{FileTags, write_mp4_details};
 
 /// The files picked in the save dialog, each good for one export; those being
-/// written; and those finished, which may be shown.
+/// written; and those finished, which may be shown. One lock for all of it:
+/// a file moves from one set to another in one step, whichever command runs
+/// beside it.
 #[derive(Default)]
 pub struct Exports {
-    picked: Mutex<HashSet<PathBuf>>,
-    open: Mutex<HashMap<u32, Writing>>,
-    saved: Mutex<HashSet<PathBuf>>,
+    files: Mutex<Files>,
+    next_id: AtomicU32,
+}
+
+#[derive(Default)]
+struct Files {
+    picked: HashSet<PathBuf>,
+    open: HashMap<u32, Writing>,
+    saved: HashSet<PathBuf>,
     /// The files closed and kept, by the id they were written under: a
     /// cancelled export may still be discarded after its muxer closed it.
-    kept: Mutex<HashMap<u32, PathBuf>>,
+    kept: HashMap<u32, PathBuf>,
     /// Exports closed but not yet put in place (`commit_export_file`): where
     /// each was written, and the file it's to replace, untouched until then.
-    closed: Mutex<HashMap<u32, (PathBuf, PathBuf)>>,
+    closed: HashMap<u32, (PathBuf, PathBuf)>,
     /// Folders picked for the files the editor makes itself (clips converted,
     /// recordings, speech), written into without asking for each file.
-    folders: Mutex<HashSet<PathBuf>>,
-    next_id: AtomicU32,
+    folders: HashSet<PathBuf>,
 }
 
 /// A file being written: where, and for an export, the file it's to replace
@@ -157,9 +162,13 @@ pub fn put_in_place(partial: &Path, target: &Path) -> Result<(), String> {
 }
 
 impl Exports {
+    fn files(&self) -> std::sync::MutexGuard<'_, Files> {
+        lock(&self.files)
+    }
+
     /// Uses up a pick from the save dialog: another export asks again.
     pub fn take_pick(&self, path: &Path) -> Result<(), String> {
-        if !lock(&self.picked).remove(path) {
+        if !self.files().picked.remove(path) {
             return Err("not a file picked in the save dialog".into());
         }
         Ok(())
@@ -167,22 +176,22 @@ impl Exports {
 
     /// A file to export to, as the save dialog gives one.
     pub fn add_pick(&self, path: PathBuf) {
-        lock(&self.picked).insert(path);
+        self.files().picked.insert(path);
     }
 
     /// A finished export, which may be shown.
     pub fn add_saved(&self, path: PathBuf) {
-        lock(&self.saved).insert(path);
+        self.files().saved.insert(path);
     }
 
     /// A folder the editor may write its own files into, as one picked.
     pub fn add_folder(&self, folder: PathBuf) {
-        lock(&self.folders).insert(folder);
+        self.files().folders.insert(folder);
     }
 
     fn begin(&self, writing: Writing) -> u32 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        lock(&self.open).insert(id, writing);
+        self.files().open.insert(id, writing);
         id
     }
 
@@ -199,18 +208,28 @@ impl Exports {
         }))
     }
 
+    /// Writes a chunk at its position in a file being written.
+    fn write(&self, id: u32, position: u64, bytes: &[u8]) -> Result<(), String> {
+        let mut files = self.files();
+        let file = &mut files.open.get_mut(&id).ok_or("no such export")?.file;
+        file.seek(SeekFrom::Start(position))
+            .and_then(|_| file.write_all(bytes))
+            .map_err(|error| error.to_string())
+    }
+
     fn close(&self, id: u32, keep: bool) -> Result<(), String> {
-        let Some(writing) = lock(&self.open).remove(&id) else {
+        let mut files = self.files();
+        let Some(writing) = files.open.remove(&id) else {
             if keep {
                 return Err("no such export".into());
             }
             // Closed already: an export not yet put in place loses only what
             // it wrote; a file written in a folder, itself.
-            if let Some((path, _)) = lock(&self.closed).remove(&id) {
+            if let Some((path, _)) = files.closed.remove(&id) {
                 return fs::remove_file(&path).map_err(|error| error.to_string());
             }
-            let path = lock(&self.kept).remove(&id).ok_or("no such export")?;
-            lock(&self.saved).remove(&path);
+            let path = files.kept.remove(&id).ok_or("no such export")?;
+            files.saved.remove(&path);
             return fs::remove_file(&path).map_err(|error| error.to_string());
         };
         if !keep {
@@ -220,36 +239,38 @@ impl Exports {
         }
         if let Err(error) = writing.file.sync_all() {
             // Still open, so that discarding it deletes it.
-            lock(&self.open).insert(id, writing);
+            files.open.insert(id, writing);
             return Err(error.to_string());
         }
         let Writing { path, replaces, .. } = writing;
         match replaces {
             Some(target) => {
-                lock(&self.closed).insert(id, (path, target));
+                files.closed.insert(id, (path, target));
             }
             None => {
-                lock(&self.kept).insert(id, path.clone());
-                self.add_saved(path);
+                files.kept.insert(id, path.clone());
+                files.saved.insert(path);
             }
         }
         Ok(())
     }
 
-    fn commit(&self, id: u32, tags: Option<&FileTags>) -> Result<(), String> {
-        let (path, target) = lock(&self.closed)
+    /// Puts an export that was closed in the place of the file picked for
+    /// it, once `finish` has had what was written and that file's path: an
+    /// export it fails failed, and what it wrote goes.
+    pub fn commit(
+        &self,
+        id: u32,
+        finish: impl FnOnce(&Path, &Path) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let (path, target) = self
+            .files()
+            .closed
             .remove(&id)
             .ok_or("no such export, or not closed")?;
-        // An MP4's details, as the native export writes its own: an export
-        // whose details can't be written failed, and what it wrote goes.
-        let is_mp4 = target
-            .extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("mp4"));
-        if let Some(tags) = tags.filter(|_| is_mp4)
-            && let Err(error) = write_mp4_details(&path, tags)
-        {
+        if let Err(error) = finish(&path, &target) {
             let _ = fs::remove_file(&path);
-            return Err(format!("Couldn't write the film's details: {error}"));
+            return Err(error);
         }
         put_in_place(&path, &target)?;
         self.add_saved(target);
@@ -262,10 +283,14 @@ impl Exports {
     /// being recorded) are closed as they are, as a crash leaves them. The
     /// picks it hadn't used go too.
     pub fn abandon(&self) {
-        let open: Vec<Writing> = lock(&self.open)
-            .drain()
-            .map(|(_, writing)| writing)
-            .collect();
+        let (open, closed) = {
+            let mut files = self.files();
+            files.kept.clear();
+            files.picked.clear();
+            let open: Vec<Writing> = files.open.drain().map(|(_, writing)| writing).collect();
+            let closed: Vec<PathBuf> = files.closed.drain().map(|(_, (path, _))| path).collect();
+            (open, closed)
+        };
         for Writing {
             path,
             replaces,
@@ -278,16 +303,21 @@ impl Exports {
                 let _ = fs::remove_file(&path);
             }
         }
-        let closed: Vec<PathBuf> = lock(&self.closed)
-            .drain()
-            .map(|(_, (path, _))| path)
-            .collect();
         for path in closed {
             let _ = fs::remove_file(&path);
         }
-        lock(&self.kept).clear();
-        lock(&self.picked).clear();
     }
+}
+
+/// `work`, which reads or writes a whole file, on a thread for such work:
+/// not the main thread, which would stall the window, nor one of those that
+/// run the app's other commands.
+pub async fn off_the_main_thread<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 /// The save dialog for an export, opening in `directory` if there is one (as
@@ -300,21 +330,10 @@ pub async fn pick_export_file(
     extension: String,
     directory: Option<String>,
 ) -> Result<Option<String>, String> {
-    let mut dialog = app
-        .dialog()
-        .file()
+    let dialog = dialog::file_dialog(&app, directory)
         .set_file_name(format!("{name}.{extension}"))
         .add_any_case_filter(&extension.to_uppercase(), &[extension.as_str()]);
-    if let Some(directory) = directory.map(PathBuf::from).filter(|path| path.is_dir()) {
-        dialog = dialog.set_directory(directory);
-    }
-    if let Some(window) = app.get_webview_window("main") {
-        dialog = dialog.set_parent(&window);
-    }
-    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_save_file())
-        .await
-        .map_err(|error| error.to_string())?;
-    let Some(path) = picked.and_then(|file| file.into_path().ok()) else {
+    let Some(path) = dialog::save_file(dialog).await? else {
         return Ok(None);
     };
     let shown = path.to_str().map(str::to_owned).ok_or("not a UTF-8 path")?;
@@ -323,16 +342,17 @@ pub async fn pick_export_file(
 }
 
 /// Starts writing an export for a file picked in the save dialog: beside it,
-/// until `commit_export_file` puts it in its place, replacing what was there.
-/// A pick is used up: another export asks again.
-#[tauri::command]
+/// until `commit_export_file` (render/mod.rs) puts it in its place,
+/// replacing what was there. A pick is used up: another export asks again.
+#[tauri::command(async)]
 pub fn open_export_file(exports: State<'_, Exports>, path: String) -> Result<u32, String> {
     exports.open_export(PathBuf::from(path))
 }
 
 /// Writes a chunk at its position: the body is the bytes, the `export-id` and
-/// `position` headers say where.
-#[tauri::command]
+/// `position` headers say where. Off the main thread, as the commands below
+/// that touch the disk are.
+#[tauri::command(async)]
 pub fn write_export_file(exports: State<'_, Exports>, request: Request<'_>) -> Result<(), String> {
     let header = |name: &str| -> Result<u64, String> {
         request
@@ -347,11 +367,7 @@ pub fn write_export_file(exports: State<'_, Exports>, request: Request<'_>) -> R
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("the chunk isn't raw bytes".into());
     };
-    let mut open = lock(&exports.open);
-    let file = &mut open.get_mut(&id).ok_or("no such export")?.file;
-    file.seek(SeekFrom::Start(position))
-        .and_then(|_| file.write_all(bytes))
-        .map_err(|error| error.to_string())
+    exports.write(id, position, bytes)
 }
 
 /// Closes a file: kept, or deleted when it was cancelled or failed, even once
@@ -360,26 +376,15 @@ pub fn write_export_file(exports: State<'_, Exports>, request: Request<'_>) -> R
 /// that file is the user's. An export kept is put in place only by
 /// `commit_export_file`, as a cancelled export is closed too.
 #[tauri::command]
-pub fn close_export_file(exports: State<'_, Exports>, id: u32, keep: bool) -> Result<(), String> {
-    exports.close(id, keep)
-}
-
-/// Puts an export that finished in the place of the file picked for it,
-/// with its details, `tags`, written into it first if it's an MP4.
-#[tauri::command]
-pub fn commit_export_file(
-    exports: State<'_, Exports>,
-    id: u32,
-    tags: Option<FileTags>,
-) -> Result<(), String> {
-    exports.commit(id, tags.as_ref())
+pub async fn close_export_file(app: AppHandle, id: u32, keep: bool) -> Result<(), String> {
+    off_the_main_thread(move || app.state::<Exports>().close(id, keep)).await
 }
 
 /// Shows a finished export in Finder, Explorer or the file manager.
 #[tauri::command]
 pub fn reveal_export_file(exports: State<'_, Exports>, path: String) -> Result<(), String> {
     let path = PathBuf::from(path);
-    if !lock(&exports.saved).contains(&path) {
+    if !exports.files().saved.contains(&path) {
         return Err("not an export saved here".into());
     }
     tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|error| error.to_string())
@@ -394,31 +399,22 @@ pub async fn pick_folder(
     title: String,
     directory: Option<String>,
 ) -> Result<Option<String>, String> {
-    let mut dialog = app.dialog().file().set_title(title);
-    if let Some(directory) = directory.map(PathBuf::from).filter(|path| path.is_dir()) {
-        dialog = dialog.set_directory(directory);
-    }
-    if let Some(window) = app.get_webview_window("main") {
-        dialog = dialog.set_parent(&window);
-    }
-    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_folder())
-        .await
-        .map_err(|error| error.to_string())?;
-    let Some(folder) = picked.and_then(|folder| folder.into_path().ok()) else {
+    let dialog = dialog::file_dialog(&app, directory).set_title(title);
+    let Some(folder) = dialog::pick_folder(dialog).await? else {
         return Ok(None);
     };
     let shown = folder
         .to_str()
         .map(str::to_owned)
         .ok_or("not a UTF-8 path")?;
-    lock(&exports.folders).insert(folder);
+    exports.add_folder(folder);
     Ok(Some(shown))
 }
 
 /// The folder recordings go in until another is picked: MagnetCut in the
 /// user's Music folder, made if it isn't there, and one the editor may write
 /// its files into.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn recordings_folder(app: AppHandle, exports: State<'_, Exports>) -> Result<String, String> {
     let folder = app
         .path()
@@ -430,14 +426,14 @@ pub fn recordings_folder(app: AppHandle, exports: State<'_, Exports>) -> Result<
         .to_str()
         .map(str::to_owned)
         .ok_or("not a UTF-8 path")?;
-    lock(&exports.folders).insert(folder);
+    exports.add_folder(folder);
     Ok(shown)
 }
 
 /// The folder proxies go in (docs/CONFORM.md, phase 4): Proxies in the app's
 /// cache, made if it isn't there, as they can be made again; one the editor may
 /// write its files into.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn proxies_folder(app: AppHandle, exports: State<'_, Exports>) -> Result<String, String> {
     let folder = app
         .path()
@@ -449,7 +445,7 @@ pub fn proxies_folder(app: AppHandle, exports: State<'_, Exports>) -> Result<Str
         .to_str()
         .map(str::to_owned)
         .ok_or("not a UTF-8 path")?;
-    lock(&exports.folders).insert(folder);
+    exports.add_folder(folder);
     Ok(shown)
 }
 
@@ -496,14 +492,14 @@ pub struct FolderFile {
 /// Starts writing a new file named `name` in a folder picked with
 /// `pick_folder`; then `write_export_file` and `close_export_file`, as for an
 /// export, and `adopt_saved_file` to use it as media.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_folder_file(
     exports: State<'_, Exports>,
     folder: String,
     name: String,
 ) -> Result<FolderFile, String> {
     let folder = PathBuf::from(folder);
-    if !lock(&exports.folders).contains(&folder) {
+    if !exports.files().folders.contains(&folder) {
         return Err("not a folder picked here".into());
     }
     let name = file_name_only(&name).ok_or("not a file name")?;
@@ -521,21 +517,21 @@ pub fn open_folder_file(
 
 /// A file this app finished writing, given to the editor as media, as if it
 /// had been picked in the open dialog.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn adopt_saved_file(
     exports: State<'_, Exports>,
     media: State<'_, MediaFiles>,
     path: String,
 ) -> Result<DiskFileInfo, String> {
     let path = PathBuf::from(path);
-    if !lock(&exports.saved).contains(&path) {
+    if !exports.files().saved.contains(&path) {
         return Err("not a file written here".into());
     }
     let info = media
         .grant(vec![path.clone()])
         .pop()
         .ok_or_else(|| "not a kind of file the editor opens".to_owned())?;
-    lock(&exports.kept).retain(|_, kept| *kept != path);
+    exports.files().kept.retain(|_, kept| *kept != path);
     Ok(info)
 }
 
@@ -576,7 +572,9 @@ mod tests {
     }
 
     fn write(exports: &Exports, id: u32, bytes: &[u8]) {
-        lock(&exports.open)
+        exports
+            .files()
+            .open
             .get_mut(&id)
             .unwrap()
             .file
@@ -610,10 +608,10 @@ mod tests {
         write(&exports, id, b"the export");
         exports.close(id, true).unwrap();
         assert_eq!(fs::read(&film).unwrap(), b"the user's film");
-        assert!(!lock(&exports.saved).contains(&film));
-        exports.commit(id, None).unwrap();
+        assert!(!exports.files().saved.contains(&film));
+        exports.commit(id, |_, _| Ok(())).unwrap();
         assert_eq!(fs::read(&film).unwrap(), b"the export");
-        assert!(lock(&exports.saved).contains(&film));
+        assert!(exports.files().saved.contains(&film));
         assert_eq!(
             fs::read_dir(&folder).unwrap().count(),
             1,
@@ -642,7 +640,7 @@ mod tests {
                 1,
                 "the partial file is gone"
             );
-            assert!(exports.commit(id, None).is_err());
+            assert!(exports.commit(id, |_, _| Ok(())).is_err());
             assert_eq!(fs::read(&film).unwrap(), b"the user's film");
             fs::remove_dir_all(&folder).unwrap();
         }
@@ -662,7 +660,7 @@ mod tests {
         write(&exports, id, b"a take");
         exports.close(id, true).unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"a take");
-        assert!(lock(&exports.saved).contains(&path));
+        assert!(exports.files().saved.contains(&path));
         fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -703,8 +701,10 @@ mod tests {
             ["film.mp4", "take.wav"],
             "the partial files are gone"
         );
-        assert!(lock(&exports.open).is_empty() && lock(&exports.picked).is_empty());
-        assert!(exports.commit(finished, None).is_err());
+        let files = exports.files();
+        assert!(files.open.is_empty() && files.picked.is_empty());
+        drop(files);
+        assert!(exports.commit(finished, |_, _| Ok(())).is_err());
         fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -748,11 +748,11 @@ mod tests {
         let partial = opened
             .as_ref()
             .ok()
-            .and_then(|id| lock(&exports.open).get(id).map(|w| w.path.clone()));
+            .and_then(|id| exports.files().open.get(id).map(|w| w.path.clone()));
         let result = opened.and_then(|id| {
             write(&exports, id, b"the export");
             exports.close(id, true)?;
-            exports.commit(id, None)
+            exports.commit(id, |_, _| Ok(()))
         });
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
         result.unwrap();

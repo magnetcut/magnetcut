@@ -33,6 +33,8 @@ function makeWav() {
 
 const wav = makeWav();
 const reads: { start: number; end: number }[] = [];
+// The most the fake app returns at once, as the real one has its own most.
+const MOST = 1000;
 // What the desktop app would answer (apps/desktop/src/media.rs).
 const files = new Map([["/media/silence.wav", wav]]);
 let dropped: { path: string; name: string; size: number }[] = [];
@@ -50,10 +52,14 @@ function fakeInvoke({
 		reads.push({ start, end });
 		const bytes = files.get(String(args.path));
 		if (!bytes) throw new Error("not a file MagnetCut was given");
-		return bytes.slice(start, end).buffer;
+		return bytes.slice(start, Math.min(end, start + MOST)).buffer;
 	}
 	if (command === "dropped_media_files") {
-		return dropped.map((file) => ({ ...file, lastModified: 0 }));
+		return dropped.map((file) => ({
+			...file,
+			lastModified: 0,
+			type: "video/mp4",
+		}));
 	}
 	throw new Error(`unexpected command ${command}`);
 }
@@ -79,16 +85,29 @@ const silence = () =>
 		name: "silence.wav",
 		size: wav.length,
 		lastModified: 0,
+		type: "audio/wav",
 	});
 
 describe("a file read where it is", () => {
-	test("has the type its extension says", () => {
+	test("has the type the desktop app gives", () => {
 		expect(silence().type).toBe("audio/wav");
 	});
 
-	test("reads all its bytes", async () => {
+	test("reads all its bytes, asking again for what one read doesn't return", async () => {
+		reads.length = 0;
 		const bytes = new Uint8Array(await silence().arrayBuffer());
 		expect(bytes).toEqual(wav);
+		expect(reads.length).toBe(Math.ceil(wav.length / MOST));
+	});
+
+	test("reads a piece whole, and fewer bytes only at its end", async () => {
+		const piece = await silence().read({ start: 500, end: 2700 });
+		expect(piece).toEqual(wav.slice(500, 2700));
+		const end = await silence().read({
+			start: wav.length - 10,
+			end: wav.length + 10,
+		});
+		expect(end).toEqual(wav.slice(wav.length - 10));
 	});
 
 	test("is decoded by the piece", async () => {

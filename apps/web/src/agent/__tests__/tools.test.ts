@@ -69,7 +69,8 @@ describe("opening a project", () => {
 describe("importing media", () => {
 	test("a file that can't be read is said, not skipped", async () => {
 		const editor = open();
-		// The desktop app's side: it opens any path, as a file of 10 bytes.
+		// The desktop app's side: it opens any path, as a file of 10 bytes,
+		// with no type for a file that isn't a medium.
 		Object.defineProperty(globalThis, "window", {
 			configurable: true,
 			value: {
@@ -79,6 +80,7 @@ describe("importing media", () => {
 						name: args.path.split("/").pop(),
 						size: 10,
 						lastModified: 0,
+						type: "",
 					}),
 				},
 			},

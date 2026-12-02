@@ -49,6 +49,7 @@ const trip: DiskFileInfo = {
 	name: "Trip.mov",
 	size: 10,
 	lastModified: 0,
+	type: "video/quicktime",
 };
 
 /** An editor with only what opening files reads, `open` the project open. */
