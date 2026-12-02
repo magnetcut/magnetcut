@@ -1,6 +1,6 @@
 import type { EditorCore } from "@/core";
-import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
-import { buildScene } from "@/services/renderer/scene-builder";
+import { createCanvas } from "@/services/renderer/canvas-utils";
+import { createSceneRenderer } from "@/services/renderer/scene-renderer";
 import { formatTime } from "./time";
 
 // The picture, for an agent to look at (docs/AUTOMATION.md): drawn by the
@@ -52,18 +52,14 @@ export async function look({
 	width: number;
 }): Promise<Picture> {
 	const project = editor.project.getActive();
-	const { canvasSize, fps, background } = project.settings;
-	const scene = buildScene({
+	const { canvasSize } = project.settings;
+	const frames = createSceneRenderer({
 		tracks: editor.scenes.getActiveScene().tracks,
 		mediaAssets: editor.media.getAssets(),
 		duration: editor.timeline.getTotalDuration(),
-		canvasSize,
-		background,
+		settings: project.settings,
 	});
-	const renderer = new CanvasRenderer({ ...canvasSize, fps });
-	const full = document.createElement("canvas");
-	full.width = canvasSize.width;
-	full.height = canvasSize.height;
+	const full = createCanvas(canvasSize);
 	const isSheet = times.length > 1;
 	const columns = Math.min(COLUMNS, times.length);
 	const cellWidth = isSheet ? Math.floor(width / columns) : width;
@@ -80,7 +76,7 @@ export async function look({
 	context.fillStyle = "black";
 	context.fillRect(0, 0, sheet.width, sheet.height);
 	for (const [index, time] of times.entries()) {
-		await renderer.renderToCanvas({ node: scene, time, targetCanvas: full });
+		await frames.drawFrame({ time, target: full });
 		const x = (index % columns) * cellWidth;
 		const y = Math.floor(index / columns) * cellHeight;
 		context.drawImage(full, x, y, cellWidth, cellHeight);

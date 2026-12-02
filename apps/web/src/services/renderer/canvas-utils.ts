@@ -15,3 +15,17 @@ export function createCanvasSurface({
 	}
 	return { canvas, context };
 }
+
+/** A canvas this size, not on the page: frames drawn for others go in it. */
+export function createCanvas({
+	width,
+	height,
+}: {
+	width: number;
+	height: number;
+}): HTMLCanvasElement {
+	const canvas = document.createElement("canvas");
+	canvas.width = width;
+	canvas.height = height;
+	return canvas;
+}

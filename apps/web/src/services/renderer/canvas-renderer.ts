@@ -65,11 +65,18 @@ export class CanvasRenderer {
 		this.context = surface.context;
 	}
 
+	/**
+	 * Draws the scene at `time` into the compositor's canvas, which every
+	 * renderer shares. What reads the frame does it in `capture`, in the same
+	 * step as the drawing: after an await, another renderer (the preview, a
+	 * thumbnail) may have drawn over it. A promise it returns is waited for.
+	 */
 	async render({
 		node,
 		time,
 		filters,
 		isForOthers = false,
+		capture,
 	}: {
 		node: AnyBaseNode;
 		time: number;
@@ -77,7 +84,8 @@ export class CanvasRenderer {
 		filters?: FilterPasses;
 		/** Not to be seen in the preview, which holds its own frame meanwhile. */
 		isForOthers?: boolean;
-	}) {
+		capture?: (canvas: HTMLCanvasElement) => void | Promise<void>;
+	}): Promise<void> {
 		await measureSpanAsync({
 			name: "resolve",
 			fn: () => resolveRenderTree({ node, renderer: this, time }),
@@ -86,8 +94,9 @@ export class CanvasRenderer {
 			name: "buildFrame",
 			fn: () => buildFrameDescriptor({ node, renderer: this, filters }),
 		});
-		// From here to the frame drawn, nothing waits: the preview's canvas is
-		// hidden, or shown again, along with what's drawn into it.
+		// From here to the frame drawn and captured, nothing waits: the
+		// preview's canvas is hidden, or shown again, along with what's drawn
+		// into it, and no other renderer draws in between.
 		if (isForOthers) wasmCompositor.holdOutput();
 		wasmCompositor.ensureInitialized({
 			width: this.width,
@@ -101,7 +110,9 @@ export class CanvasRenderer {
 			name: "renderFrame",
 			fn: () => wasmCompositor.render(frame),
 		});
+		const captured = capture?.(wasmCompositor.getCanvas());
 		if (this.isPreview) wasmCompositor.releaseOutput();
+		await captured;
 	}
 
 	async renderToCanvas({
@@ -113,23 +124,27 @@ export class CanvasRenderer {
 		time: number;
 		targetCanvas: HTMLCanvasElement;
 	}) {
-		await this.render({ node, time, isForOthers: true });
-
 		const ctx = targetCanvas.getContext("2d");
 		if (!ctx) {
 			throw new Error("Failed to get target canvas context");
 		}
 
-		measureSpanSync({
-			name: "drawImage",
-			fn: () =>
-				ctx.drawImage(
-					wasmCompositor.getCanvas(),
-					0,
-					0,
-					targetCanvas.width,
-					targetCanvas.height,
-				),
+		await this.render({
+			node,
+			time,
+			isForOthers: true,
+			capture: (canvas) =>
+				measureSpanSync({
+					name: "drawImage",
+					fn: () =>
+						ctx.drawImage(
+							canvas,
+							0,
+							0,
+							targetCanvas.width,
+							targetCanvas.height,
+						),
+				}),
 		});
 		onRenderPerfFrameComplete();
 	}

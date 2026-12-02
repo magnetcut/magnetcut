@@ -1,6 +1,6 @@
 import type { EditorCore } from "@/core";
-import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
-import { buildScene } from "@/services/renderer/scene-builder";
+import { createCanvas } from "@/services/renderer/canvas-utils";
+import { createSceneRenderer } from "@/services/renderer/scene-renderer";
 import { TICKS_PER_SECOND } from "@/wasm";
 
 // Where the picture cuts from one shot to another (docs/AUTOMATION.md): the
@@ -81,24 +81,21 @@ export async function findShots({
 	isCancelled: () => boolean;
 }): Promise<number[]> {
 	const project = editor.project.getActive();
-	const { canvasSize, fps, background } = project.settings;
-	const scene = buildScene({
+	const { canvasSize, fps } = project.settings;
+	const frames = createSceneRenderer({
 		tracks: editor.scenes.getActiveScene().tracks,
 		mediaAssets: editor.media.getAssets(),
 		duration: editor.timeline.getTotalDuration(),
-		canvasSize,
-		background,
+		settings: project.settings,
 	});
-	const renderer = new CanvasRenderer({ ...canvasSize, fps });
-	const full = document.createElement("canvas");
-	full.width = canvasSize.width;
-	full.height = canvasSize.height;
-	const small = document.createElement("canvas");
-	small.width = WIDTH;
-	small.height = Math.max(
-		1,
-		Math.round((WIDTH * canvasSize.height) / canvasSize.width),
-	);
+	const full = createCanvas(canvasSize);
+	const small = createCanvas({
+		width: WIDTH,
+		height: Math.max(
+			1,
+			Math.round((WIDTH * canvasSize.height) / canvasSize.width),
+		),
+	});
 	const context = small.getContext("2d", { willReadFrequently: true });
 	if (!context) return [];
 	const frameTicks = Math.max(
@@ -109,7 +106,7 @@ export async function findShots({
 	const histograms: number[][] = [];
 	for (let time = from; time < to; time += frameTicks) {
 		if (isCancelled()) break;
-		await renderer.renderToCanvas({ node: scene, time, targetCanvas: full });
+		await frames.drawFrame({ time, target: full });
 		context.drawImage(full, 0, 0, small.width, small.height);
 		histograms.push(
 			histogram({

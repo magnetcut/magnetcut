@@ -35,7 +35,8 @@ import type { MediaAsset } from "@/media/types";
 import { initializeGpuRenderer } from "@/services/renderer/gpu-renderer";
 import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import { wasmCompositor } from "@/services/renderer/compositor/wasm-compositor";
-import { buildScene } from "@/services/renderer/scene-builder";
+import { createCanvas } from "@/services/renderer/canvas-utils";
+import { createSceneRenderer } from "@/services/renderer/scene-renderer";
 import { FILE_CHUNK_SIZE } from "@/services/renderer/scene-exporter";
 import {
 	addTranslationTrack,
@@ -597,15 +598,18 @@ async function checkThumbnail({ folder }: { folder: string }) {
 
 		// The preview's frame, shown on the page as the preview shows it, then
 		// one for someone else.
-		const { canvasSize, background, fps } = editor.project.getActive().settings;
-		const scene = buildScene({
+		const { settings } = editor.project.getActive();
+		const { scene, renderer } = createSceneRenderer({
 			tracks: editor.scenes.getActiveScene().tracks,
 			mediaAssets: editor.media.getAssets(),
 			duration: editor.timeline.getTotalDuration(),
-			canvasSize,
-			background,
+			settings,
 		});
-		const preview = new CanvasRenderer({ ...canvasSize, fps, isPreview: true });
+		const preview = new CanvasRenderer({
+			...settings.canvasSize,
+			fps: settings.fps,
+			isPreview: true,
+		});
 		const light = mediaTimeFromSeconds({ seconds: 3 });
 		const output = preview.getOutputCanvas();
 		const parent = output.parentElement;
@@ -614,15 +618,21 @@ async function checkThumbnail({ folder }: { folder: string }) {
 		for (let frame = 0; frame < 3; frame++) {
 			await new Promise((resolve) => requestAnimationFrame(resolve));
 		}
-		const target = document.createElement("canvas");
-		target.width = 64;
-		target.height = 36;
-		await new CanvasRenderer({ ...canvasSize, fps }).renderToCanvas({
+		// What's held, read as the frame for someone else is drawn: after an
+		// await, the preview may have drawn its own and let it go.
+		const held: { grey: number | null } = { grey: null };
+		const target = createCanvas({ width: 64, height: 36 });
+		await renderer.render({
 			node: scene,
 			time: 0,
-			targetCanvas: target,
+			isForOthers: true,
+			capture: (canvas) => {
+				target
+					.getContext("2d")
+					?.drawImage(canvas, 0, 0, target.width, target.height);
+				held.grey = readCanvasGrey({ canvas: wasmCompositor.getHoldCover() });
+			},
 		});
-		const heldGrey = readCanvasGrey({ canvas: wasmCompositor.getHoldCover() });
 		// The preview's own frame again: the canvas is shown.
 		await preview.render({ node: scene, time: light });
 		if (!parent) output.remove();
@@ -631,8 +641,8 @@ async function checkThumbnail({ folder }: { folder: string }) {
 			emptyTimelineHasNone: emptyThumbnail === undefined,
 			thumbnailGrey,
 			isTheLightPicture: thumbnailGrey !== null && thumbnailGrey > 200,
-			heldGrey,
-			heldFrameKept: heldGrey !== null && heldGrey > 200,
+			heldGrey: held.grey,
+			heldFrameKept: held.grey !== null && held.grey > 200,
 		};
 	} finally {
 		await editor.save.flush();

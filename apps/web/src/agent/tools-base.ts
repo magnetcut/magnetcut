@@ -62,6 +62,17 @@ export function needProject({ editor }: { editor: EditorCore }): TProject {
 	return project;
 }
 
+/** Refuses while an export runs, the panel's or an agent's: one at a time,
+ * the project it reads stays open until it ends, and frames drawn for a tool
+ * would share its canvas and slow it down. */
+export function needNoExport({ editor }: { editor: EditorCore }): void {
+	if (editor.project.getExportState().isExporting) {
+		throw new ToolError(
+			"An export is running: wait for it to end, or cancel it in the Export panel",
+		);
+	}
+}
+
 /** A short fingerprint of the timeline: it changes when anything on it does. */
 export function revisionOf({ value }: { value: unknown }): string {
 	const json = JSON.stringify(value, (key, item: unknown) =>
