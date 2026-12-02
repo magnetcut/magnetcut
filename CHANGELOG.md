@@ -6,6 +6,48 @@ All notable changes to this project are documented here. The format is based on
 
 ## Unreleased
 
+## [0.1.8] - 2026-12-02
+
+### Changed
+- Agent mode holds up under load: up to 64 connections at once, the rest turned away, and a
+  client that stalls is timed out. When its port is taken by another app it's served on a free
+  one for the time being, so the settings already in an agent work again once the port is free.
+- Settings gives the agents' token as the relay's environment, not in a command line that `ps`
+  and the shell's history show. The plugin comes with the app and is refreshed at each Connect.
+- The agents' listen tool measures loudness with the export's meter: integrated LUFS and the
+  true peak.
+- On macOS, the media you give MagnetCut is remembered file by file and opened when it's read,
+  not all at launch, and forgotten with the projects that named it.
+- MagnetCut's own files (settings, agents) are written whole; one that can't be read is set aside,
+  not written over.
+- Opening and saving a file no longer holds up the window while the disk works.
+- The Linux packages are smaller: the debug information stays out of them.
+
+### Fixed
+- An audio clip's presets clear what they leave out: Off turns every effect off, and a preset no
+  longer keeps the effects of the one chosen before it.
+- A clip dropped just above an empty main track goes on the main track, not on a new track above
+  it.
+- An export, a project's thumbnail or an agent's look at the video could get the preview's picture
+  when both were drawn at the same moment.
+- A very long subtitle cue written into an MP4 is cut at a whole character: cut in the middle of
+  one, it was no longer valid text (macOS and Linux).
+
+### Security
+- The window has a content security policy: it runs only MagnetCut's own files, and connects only
+  to Hugging Face, Google Fonts and Sentry. It shows only MagnetCut's own pages, and only the
+  editor may use the microphone.
+- A project file can't make MagnetCut fetch anything: a library sound's web address is ignored,
+  and on Windows a path to a network share (`\\server\share`), which connected there with your
+  credentials, isn't read. Media is read from this computer's own disks.
+- An agent may open and save only `.magnetcut` project files of 256 MB at most, and export only to
+  a file the editor names.
+- Crash reports write your home folder as `~` in every path, and Linux sends no native crash
+  dumps, which hold the whole environment.
+- Transcription runs its ONNX Runtime from the app's own files, not jsDelivr.
+- A release no longer has the probe's test commands, and is built without any cache another
+  workflow could have written.
+
 ## [0.1.7] - 2026-11-25
 
 ### Added
@@ -330,6 +372,7 @@ account, ads or telemetry.
   editor's place, as in a browser. It's now imported, wherever it's dropped, and nothing
   dropped on the window can replace the app.
 
+[0.1.8]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.8
 [0.1.7]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.7
 [0.1.6]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.6
 [0.1.5]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.5
