@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## Unreleased
 
+## [0.1.9] - 2026-12-06
+
+### Fixed
+- A portrait video's thumbnails on the timeline are as narrow as the video: they were stretched
+  to 16:9.
+
 ## [0.1.8] - 2026-12-02
 
 ### Changed
@@ -372,6 +378,7 @@ account, ads or telemetry.
   editor's place, as in a browser. It's now imported, wherever it's dropped, and nothing
   dropped on the window can replace the app.
 
+[0.1.9]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.9
 [0.1.8]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.8
 [0.1.7]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.7
 [0.1.6]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.6
