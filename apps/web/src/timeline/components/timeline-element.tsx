@@ -103,7 +103,8 @@ const KEYFRAME_INDICATOR_MIN_WIDTH_PX = 40;
 const ELEMENT_RING_WIDTH_PX = 1.5;
 
 const PixelsPerSecondContext = createContext<number | null>(null);
-const THUMBNAIL_ASPECT_RATIO = 16 / 9;
+/** A thumbnail's width over its height, for media of unknown size. */
+const DEFAULT_THUMBNAIL_ASPECT_RATIO = 16 / 9;
 
 interface KeyframeIndicator {
 	time: MediaTime;
@@ -1147,7 +1148,13 @@ function TiledMediaContent({
 	}
 
 	const trackHeight = getTrackHeight({ type: track.type });
-	const tileWidth = trackHeight * THUMBNAIL_ASPECT_RATIO;
+	// Tiles as wide as the media is for its height: a portrait video's
+	// thumbnail isn't stretched to 16:9.
+	const aspectRatio =
+		mediaAsset?.width && mediaAsset.height
+			? mediaAsset.width / mediaAsset.height
+			: DEFAULT_THUMBNAIL_ASPECT_RATIO;
+	const tileWidth = trackHeight * aspectRatio;
 
 	return (
 		<>
