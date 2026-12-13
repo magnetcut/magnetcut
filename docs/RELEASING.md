@@ -101,6 +101,10 @@ is opened. The updates themselves are signed with the updater key either way.
 
 ## After publishing
 
+- Update the version on the product page, https://www.salamacchine.it/apps/magnetcut/:
+  `currentVersion` in `www/src/pages/apps/magnetcut.astro`, in the site's own repository. Pushing
+  its main deploys it. The page's download links, and the README's, need no change: they're the
+  ones below.
 - Installed copies see the update within a day; Check Now sees it at once.
 - `https://github.com/magnetcut/magnetcut/releases/latest/download/MagnetCut.dmg` always
   downloads the latest macOS app, and `.../MagnetCut_x64-setup.exe` the latest Windows
