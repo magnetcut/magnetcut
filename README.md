@@ -3,9 +3,17 @@
 A video editor for macOS, Windows and Linux that keeps everything on your computer. Free and
 open source: no account, no ads. Crash reporting is optional and off by default.
 
-> **Early days.** The first release is next, and the Mac App Store edition is in testing
-> (TestFlight). Until then the desktop app runs from source. [docs/PLAN.md](docs/PLAN.md) has
-> the decisions and the order.
+## Download
+
+- **[Download for macOS](https://github.com/magnetcut/magnetcut/releases/latest/download/MagnetCut.dmg)**:
+  macOS 13 or later, Apple Silicon and Intel; signed and notarized by Apple.
+- [Download for Windows](https://github.com/magnetcut/magnetcut/releases/latest/download/MagnetCut_x64-setup.exe):
+  Windows 10 and 11, 64-bit. The installer isn't signed yet, so SmartScreen asks before it runs
+  the first time (More info, then Run anyway).
+- [Linux packages](https://github.com/magnetcut/magnetcut/releases/latest): deb and rpm, 64-bit.
+
+These are always the latest release; [CHANGELOG.md](CHANGELOG.md) has what changed in each. The
+app updates itself when you say so. The Mac App Store edition is in testing (TestFlight).
 
 ## What it does
 
@@ -29,8 +37,7 @@ open source: no account, no ads. Crash reporting is optional and off by default.
 
 Planned:
 
-- Signed releases for macOS, Windows and Linux, which update themselves, and the Mac App Store
-  edition.
+- The Mac App Store edition. [docs/PLAN.md](docs/PLAN.md) has the decisions and the order.
 
 ## Privacy
 
