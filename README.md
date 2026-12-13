@@ -41,10 +41,17 @@ Planned:
 
 ## Privacy
 
-Your projects and media stay on your computer. MagnetCut has no servers and sends nothing about
-you anywhere. It goes online only when you use something that needs a download: a font from
-Google Fonts, a transcription model from Hugging Face (once), and a face or plate detection model
-from Hugging Face (once).
+Your projects and media stay on your computer, and MagnetCut has no servers. It goes online when
+you use something that needs it: a font from Google Fonts, a transcription model from Hugging Face
+(once), and a face or plate detection model from Hugging Face (once). If you choose ElevenLabs or
+OpenAI to speak the subtitles, their text goes to that service with your own key; your computer's
+own voices send nothing.
+
+Crash reports go to Sentry only if you turn them on: the app asks once, and Settings, Privacy
+changes it. Your projects and media are never attached, but an error's message, or the fragments
+of memory in a native crash report (macOS and Windows), can contain some of what you were working
+on. [docs/CRASH_REPORTING.md](docs/CRASH_REPORTING.md) has the details, and the
+[privacy policy](https://www.salamacchine.it/apps/magnetcut/privacy/) the rest.
 
 The desktop app also checks once a day whether there's a new version, by downloading a small file
 from GitHub; Settings turns that off. An update installs only when you say so, and only if it's
