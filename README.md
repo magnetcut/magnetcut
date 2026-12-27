@@ -1,7 +1,11 @@
-# MagnetCut
+<p align="center"><img src="docs/images/icon.png" width="128" alt="MagnetCut icon"></p>
+
+<h1 align="center">MagnetCut</h1>
 
 A video editor for macOS, Windows and Linux that keeps everything on your computer. Free and
 open source: no account, no ads. Crash reporting is optional and off by default.
+
+<p align="center"><img src="docs/images/editor.webp" width="900" alt="The MagnetCut editor with a video on the timeline"></p>
 
 ## Download
 
