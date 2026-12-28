@@ -345,6 +345,7 @@ NOTES="$(release_notes)"
 if [ -n "$(git status --porcelain)" ]; then
     die "the working tree has changes: a release is built from a commit"
 fi
+bun run licenses --check || die "About's notices are out of date: bun run licenses, then commit"
 HEAD=$(git rev-parse HEAD)
 
 [ "$UNSIGNED" = yes ] || load_key

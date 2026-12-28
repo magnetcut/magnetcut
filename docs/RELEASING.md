@@ -68,7 +68,8 @@ aarch64-apple-darwin x86_64-apple-darwin`, `gh` (logged in) and `jq`.
 2. In `CHANGELOG.md`, turn `## Unreleased` into `## [x.y.z] - YYYY-MM-DD`, add a new empty
    Unreleased above it and the `[x.y.z]:` link at the bottom. That section is the release notes,
    on GitHub and in the update dialog.
-3. Commit and push.
+3. `bun run licenses`, for About's notices of the packages updated since the last release. The
+   release stops if they're out of date. Commit and push.
 4. `gh workflow run release.yml --repo magnetcut/magnetcut --ref main`. The run (about 30
    minutes):
    - builds the Windows and Linux installers and, meanwhile, the macOS app

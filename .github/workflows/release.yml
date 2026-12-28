@@ -115,6 +115,10 @@ jobs:
       # On Linux the app is built, then packaged once its debug information is
       # taken out, for Sentry and the artifacts below: the packages would
       # otherwise carry it to every computer.
+      - name: About's notices are of this commit's packages
+        if: runner.os == 'Linux'
+        run: bun run licenses --check
+
       - name: Build the installers
         working-directory: apps/desktop
         env:

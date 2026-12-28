@@ -106,7 +106,8 @@ cargo tauri build   # the installers, in target/release/bundle
 ```
 
 After adding or updating a dependency, `bun run licenses` checks that its licence can ship and
-updates the notices in About (`apps/web/public/acknowledgements.txt`); CI checks it too.
+updates the notices in About (`apps/web/public/acknowledgements.txt`). CI checks the licences, and
+a release that the notices are current.
 
 Releases are made as [docs/RELEASING.md](docs/RELEASING.md) says.
 

@@ -9,10 +9,9 @@ on:
     branches: [main]
     paths-ignore:
       - "*.md"
+  # Every PR, since `main` requires "CI passed" (below).
   pull_request:
     branches: [main]
-    paths-ignore:
-      - "*.md"
 
 permissions:
   contents: read
@@ -66,6 +65,15 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # When a patched package's version changes, bun only warns that its patch
+      # (patches/) no longer applies, and goes on without it.
+      - name: Patches still apply
+        if: runner.os == 'Linux'
+        run: |
+          for package in $(jq -r '.patchedDependencies | keys[]' package.json); do
+            grep -qF "[\"$package\"" bun.lock || { echo "::error::$package is patched, but bun.lock has another version"; exit 1; }
+          done
+
       # magnetcut-wasm (packages/wasm): the type check and the tests import it.
       - name: Build the Rust core as WebAssembly
         run: bun run build:wasm
@@ -86,12 +94,39 @@ jobs:
       - name: Run the Rust core's tests
         run: cargo test -p audio -p time -p transitions -p compositor -p subtitles -p tracking
 
-      # Nothing under a licence MagnetCut can't ship, and About's notices
-      # current (apps/web/scripts/licenses.ts). The same on every system.
+      # Nothing under a licence MagnetCut can't ship (apps/web/scripts/licenses.ts).
+      # About's notices may lag behind dependency updates until a release, which
+      # needs them current (docs/RELEASING.md). The same on every system.
       - name: Check licences
         if: runner.os == 'Linux'
-        run: bun run licenses --check
+        run: |
+          bun run licenses
+          git diff --quiet -- apps/web/public/acknowledgements.txt \
+            || echo "::notice::About's notices are out of date: bun run licenses, before the next release"
 
       - name: Build
         working-directory: apps/web
         run: bun run build
+
+  # On a push to `main`, desktop.yml runs by itself.
+  desktop:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/desktop.yml
+
+  # The one check `main` requires (branch protection), so jobs can be renamed or
+  # added without touching the settings. A new job goes in `needs`.
+  passed:
+    name: CI passed
+    if: always() && github.event_name == 'pull_request'
+    needs: [build, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

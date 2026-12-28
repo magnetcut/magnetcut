@@ -78,6 +78,7 @@ SIGN_PKG="$(identity "Mac Installer Distribution|3rd Party Mac Developer Install
 if [ -n "$(git status --porcelain)" ]; then
     die "the working tree has changes: a build is made from a commit"
 fi
+bun run licenses --check || die "About's notices are out of date: bun run licenses, then commit"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

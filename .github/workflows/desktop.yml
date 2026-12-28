@@ -1,7 +1,7 @@
 name: Desktop
 
 # The desktop app's own code linted and tested on each system, when it or the
-# Rust core changes: much of it is for one system only (the native export on
+# Rust core changes, and on every PR (from bun-ci.yml): much of it is for one system only (the native export on
 # macOS, WebKitGTK's settings on Linux), and builds nowhere else. The editor
 # isn't built: an empty folder stands in for its files.
 concurrency:
@@ -16,13 +16,7 @@ on:
       - "rust/**"
       - "Cargo.lock"
       - ".github/workflows/desktop.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "apps/desktop/**"
-      - "rust/**"
-      - "Cargo.lock"
-      - ".github/workflows/desktop.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
