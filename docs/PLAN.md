@@ -180,7 +180,7 @@ Not for iOS or Android.
   a permissive alternative licence (that keeps x264/x265 out too, and their patents), and the
   third-party notices that MIT/BSD/Apache require in a binary are in About (Acknowledgements).
   Both come from `apps/web/scripts/licenses.ts`, over every Rust crate and JavaScript package
-  that ships; CI fails if the notices are out of date.
+  that ships; a release fails if the notices are out of date.
   `soundtouchjs` (LGPL-2.1) is gone: pitch-preserving speed changes use a Rust time-stretch
   (`rust/crates/audio`, WSOLA).
 - **Agents steer it through MCP** (docs/AUTOMATION.md). The open app serves MCP on

@@ -13,7 +13,7 @@
  *   MIT, BSD and Apache require of a binary. Identical texts appear once.
  *
  * Run: bun run licenses             writes the file (from the root)
- *      bun run licenses --check     fails if it's out of date (CI)
+ *      bun run licenses --check     fails if it's out of date (a release)
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
