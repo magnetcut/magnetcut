@@ -348,7 +348,7 @@ jobs:
   draft:
     if: inputs.mac && github.ref == 'refs/heads/main'
     needs: [installers, macos]
-    runs-on: macos-26
+    runs-on: macos-latest
     environment: release
     permissions:
       contents: write
