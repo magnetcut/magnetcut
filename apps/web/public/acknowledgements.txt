@@ -15016,7 +15016,7 @@ SOFTWARE.
 
 @huggingface/transformers 3.8.1 (Apache-2.0)
 @opentelemetry/api 1.10.0 (Apache-2.0)
-baseline-browser-mapping 2.10.23 (Apache-2.0)
+baseline-browser-mapping 2.11.0 (Apache-2.0)
 flatbuffers 25.9.23 (Apache-2.0)
 long 5.3.2 (Apache-2.0)
 
@@ -15367,14 +15367,13 @@ SOFTWARE.
 
 @protobufjs/aspromise 1.1.2 (BSD-3-Clause)
 @protobufjs/base64 1.1.2 (BSD-3-Clause)
-@protobufjs/codegen 2.0.4 (BSD-3-Clause)
-@protobufjs/eventemitter 1.1.0 (BSD-3-Clause)
-@protobufjs/fetch 1.1.0 (BSD-3-Clause)
+@protobufjs/codegen 2.0.5 (BSD-3-Clause)
+@protobufjs/eventemitter 1.1.1 (BSD-3-Clause)
+@protobufjs/fetch 1.1.1 (BSD-3-Clause)
 @protobufjs/float 1.0.2 (BSD-3-Clause)
-@protobufjs/inquire 1.1.0 (BSD-3-Clause)
 @protobufjs/path 1.1.2 (BSD-3-Clause)
 @protobufjs/pool 1.1.0 (BSD-3-Clause)
-@protobufjs/utf8 1.1.0 (BSD-3-Clause)
+@protobufjs/utf8 1.1.1 (BSD-3-Clause)
 
 Copyright (c) 2016, Daniel Wirtz  All rights reserved.
 
@@ -17880,7 +17879,7 @@ Source: https://www.npmjs.com/package/mediabunny/v/1.41.0
 
 ------------------------------------------------------------------------------
 
-minimatch 11.0.8 (BlueOak-1.0.0)
+minimatch 11.0.10 (BlueOak-1.0.0)
 
 # Blue Oak Model License
 
@@ -18141,7 +18140,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-protobufjs 7.5.5 (BSD-3-Clause)
+protobufjs 7.6.6 (BSD-3-Clause)
 
 This license applies to all parts of protobuf.js except those files
 either explicitly including or referencing a different license or
@@ -19002,7 +19001,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-source-map-js 1.2.1 (BSD-3-Clause)
+source-map-js 1.2.2 (BSD-3-Clause)
 
 Copyright (c) 2009-2011, Mozilla Foundation and contributors
 All rights reserved.
