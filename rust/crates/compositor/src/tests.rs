@@ -2,6 +2,7 @@
 //! pixel. Without a GPU they pass, saying so.
 
 use std::collections::HashMap;
+use std::sync::LazyLock;
 
 use gpu::{GpuContext, wgpu};
 
@@ -17,14 +18,21 @@ const SIZE: u32 = 64;
 const RED: [u8; 4] = [255, 0, 0, 255];
 const BLUE: [u8; 4] = [0, 0, 255, 255];
 
-fn gpu() -> Option<(GpuContext, Compositor)> {
-    let Ok(context) = futures_executor::block_on(GpuContext::new()) else {
+/// One GPU device for all the tests, which run at once. With one each, Linux's
+/// Vulkan loader crashed: naming an object, as wgpu does in debug builds, goes
+/// through the loader's instances without a lock, while another test's thread
+/// makes or frees one.
+static CONTEXT: LazyLock<Option<GpuContext>> =
+    LazyLock::new(|| futures_executor::block_on(GpuContext::new()).ok());
+
+fn gpu() -> Option<(&'static GpuContext, Compositor)> {
+    let Some(context) = CONTEXT.as_ref() else {
         eprintln!("no GPU: not checked");
         return None;
     };
-    let mut compositor = Compositor::new(&context);
+    let mut compositor = Compositor::new(context);
     for (id, color) in [("red", RED), ("blue", BLUE)] {
-        compositor.upsert_texture(id.to_owned(), solid(&context, color));
+        compositor.upsert_texture(id.to_owned(), solid(context, color));
     }
     Some((context, compositor))
 }
@@ -192,7 +200,7 @@ fn a_dissolve_from_one_clip_to_the_other() {
         return;
     };
     for (progress, expected) in [(0.0, RED), (0.5, [128, 0, 128, 255]), (1.0, BLUE)] {
-        let pixels = render(&context, &mut compositor, transition("Fade", progress));
+        let pixels = render(context, &mut compositor, transition("Fade", progress));
         assert_all_near(&pixels, expected, &format!("at {progress}"));
     }
 }
@@ -210,7 +218,7 @@ fn a_dip_to_a_colour() {
     white
         .params
         .insert("colorPhase".to_owned(), TransitionParamValue::Number(0.5));
-    let pixels = render(&context, &mut compositor, white);
+    let pixels = render(context, &mut compositor, white);
     assert_all_near(&pixels, [255, 255, 255, 255], "halfway");
 }
 
@@ -220,7 +228,7 @@ fn a_wipe_moves_across() {
         return;
     };
     // WipeRight: the incoming clip comes in from the left.
-    let pixels = render(&context, &mut compositor, transition("WipeRight", 0.5));
+    let pixels = render(context, &mut compositor, transition("WipeRight", 0.5));
     let row = SIZE as usize / 2 * SIZE as usize;
     assert_near(pixels[row + 2], BLUE, "left");
     assert_near(pixels[row + SIZE as usize - 3], RED, "right");
@@ -234,7 +242,7 @@ fn a_missing_clip_is_transparent() {
     let mut half = transition("Fade", 0.5);
     half.from = None;
     // Half the blue, over the black background.
-    let pixels = render(&context, &mut compositor, half);
+    let pixels = render(context, &mut compositor, half);
     assert_all_near(&pixels, [0, 0, 128, 255], "halfway");
 }
 
@@ -243,7 +251,7 @@ fn an_unknown_transition_dissolves() {
     let Some((context, mut compositor)) = gpu() else {
         return;
     };
-    let pixels = render(&context, &mut compositor, transition("NoSuch", 0.5));
+    let pixels = render(context, &mut compositor, transition("NoSuch", 0.5));
     assert_all_near(&pixels, [128, 0, 128, 255], "halfway");
 }
 
@@ -258,7 +266,7 @@ fn a_transition_blends_its_clips_as_they_are_outside_it() {
     };
     let mut over_blue = |transition: TransitionDescriptor| {
         render_items(
-            &context,
+            context,
             &mut compositor,
             vec![
                 FrameItemDescriptor::Layer(layer("blue")),
@@ -296,7 +304,7 @@ fn every_transition_starts_on_one_clip_and_ends_on_the_other() {
     for gl_transition in usable {
         for (progress, expected) in [(0.0, RED), (1.0, BLUE)] {
             let pixels = render(
-                &context,
+                context,
                 &mut compositor,
                 transition(gl_transition.name(), progress),
             );
@@ -439,12 +447,12 @@ fn deinterlacing_fills_the_other_field_from_the_one_kept() {
         return;
     };
     // Combed: the top field white, the bottom one black.
-    upload_grey(&context, &mut compositor, "combed", |_, y| {
+    upload_grey(context, &mut compositor, "combed", |_, y| {
         if y % 2 == 0 { 255 } else { 0 }
     });
     for (field, expected) in [(0.0, [255, 255, 255, 255]), (1.0, [0, 0, 0, 255])] {
         let pixels = render_items(
-            &context,
+            context,
             &mut compositor,
             vec![filtered_layer(
                 "combed",
@@ -468,11 +476,11 @@ fn denoising_smooths_grain_and_keeps_edges() {
     };
     let medium = pass("denoise", &[("u_spatial", 1.5), ("u_range", 0.1)]);
     // Grain: a grey checkered six levels either way.
-    upload_grey(&context, &mut compositor, "grain", |x, y| {
+    upload_grey(context, &mut compositor, "grain", |x, y| {
         if (x + y) % 2 == 0 { 134 } else { 122 }
     });
     let pixels = render_items(
-        &context,
+        context,
         &mut compositor,
         vec![filtered_layer("grain", medium.clone())],
     );
@@ -481,11 +489,11 @@ fn denoising_smooths_grain_and_keeps_edges() {
         assert!(grey.abs_diff(128) <= 2, "grain at {x},{y}: {grey}");
     }
     // An edge: black then white.
-    upload_grey(&context, &mut compositor, "edge", |x, _| {
+    upload_grey(context, &mut compositor, "edge", |x, _| {
         if x < SIZE / 2 { 0 } else { 255 }
     });
     let pixels = render_items(
-        &context,
+        context,
         &mut compositor,
         vec![filtered_layer("edge", medium)],
     );
@@ -503,7 +511,7 @@ fn sharpening_steepens_an_edge_over_the_frame() {
     };
     // A soft step from 100 to 156, through 128.
     let middle = SIZE / 2;
-    upload_grey(&context, &mut compositor, "soft", |x, _| {
+    upload_grey(context, &mut compositor, "soft", |x, _| {
         match x.cmp(&middle) {
             std::cmp::Ordering::Less => 100,
             std::cmp::Ordering::Equal => 128,
@@ -511,7 +519,7 @@ fn sharpening_steepens_an_edge_over_the_frame() {
         }
     });
     let pixels = render_items(
-        &context,
+        context,
         &mut compositor,
         vec![
             FrameItemDescriptor::Layer(layer("soft")),
@@ -576,14 +584,14 @@ fn colour_adjustments_change_what_they_say() {
     let Some((context, mut compositor)) = gpu() else {
         return;
     };
-    upload_grey(&context, &mut compositor, "mid", |_, _| 128);
+    upload_grey(context, &mut compositor, "mid", |_, _| 128);
     let middle = (SIZE / 2 * SIZE + SIZE / 2) as usize;
     // Nothing asked, nothing changed.
-    let unchanged = adjusted(&context, &mut compositor, "red", color_pass(&[]));
+    let unchanged = adjusted(context, &mut compositor, "red", color_pass(&[]));
     assert_near(unchanged[middle], RED, "no adjustment");
     // No saturation: red as grey.
     let grey = adjusted(
-        &context,
+        context,
         &mut compositor,
         "red",
         color_pass(&[("u_saturation", -1.0)]),
@@ -596,7 +604,7 @@ fn colour_adjustments_change_what_they_say() {
     );
     // A stop brighter.
     let brighter = adjusted(
-        &context,
+        context,
         &mut compositor,
         "mid",
         color_pass(&[("u_exposure", 0.5)]),
@@ -604,7 +612,7 @@ fn colour_adjustments_change_what_they_say() {
     assert!(brighter[middle][0] > 160, "{:?}", brighter[middle]);
     // Red's hue turned a third of the way round: towards green.
     let turned = adjusted(
-        &context,
+        context,
         &mut compositor,
         "red",
         color_pass(&[("u_hue", 120.0)]),
@@ -618,9 +626,9 @@ fn a_vignette_darkens_the_corners_only() {
     let Some((context, mut compositor)) = gpu() else {
         return;
     };
-    upload_grey(&context, &mut compositor, "mid", |_, _| 200);
+    upload_grey(context, &mut compositor, "mid", |_, _| 200);
     let pixels = adjusted(
-        &context,
+        context,
         &mut compositor,
         "mid",
         pass(
@@ -666,7 +674,7 @@ fn a_masked_scene_effect_changes_only_inside() {
     let Some((context, mut compositor)) = gpu() else {
         return;
     };
-    upload_left_half_mask(&context, &mut compositor, "half");
+    upload_left_half_mask(context, &mut compositor, "half");
     let cover = EffectPassDescriptor {
         shader: "fill".to_owned(),
         uniforms: HashMap::from([(
@@ -675,7 +683,7 @@ fn a_masked_scene_effect_changes_only_inside() {
         )]),
     };
     let pixels = render_items(
-        &context,
+        context,
         &mut compositor,
         vec![
             FrameItemDescriptor::Layer(layer("red")),
@@ -699,11 +707,11 @@ fn pixelating_makes_blocks_of_one_colour() {
     let Some((context, mut compositor)) = gpu() else {
         return;
     };
-    upload_grey(&context, &mut compositor, "ramp", |x, y| {
+    upload_grey(context, &mut compositor, "ramp", |x, y| {
         ((x * 3 + y * 2) % 256) as u8
     });
     let pixels = render_items(
-        &context,
+        context,
         &mut compositor,
         vec![
             FrameItemDescriptor::Layer(layer("ramp")),
