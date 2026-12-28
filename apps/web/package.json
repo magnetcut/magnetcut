@@ -11,7 +11,7 @@
     "format": "prettier src --write"
   },
   "dependencies": {
-    "@hugeicons/core-free-icons": "^3.3.0",
+    "@hugeicons/core-free-icons": "^4.5.1",
     "@hugeicons/react": "^1.1.6",
     "@huggingface/transformers": "^3.8.1",
     "@sentry/nextjs": "^11.12.0",
