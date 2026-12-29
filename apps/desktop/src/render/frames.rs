@@ -284,7 +284,10 @@ impl FrameRenderer {
             .recv()
             .map_err(|error| error.to_string())?
             .map_err(|error| error.to_string())?;
-        let copied = target.write(&slice.get_mapped_range(), self.padded_row as usize);
+        let copied = slice
+            .get_mapped_range()
+            .map_err(|error| error.to_string())
+            .and_then(|pixels| target.write(&pixels, self.padded_row as usize));
         self.readback.unmap();
         copied
     }
