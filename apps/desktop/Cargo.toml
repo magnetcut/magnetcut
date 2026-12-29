@@ -113,7 +113,7 @@ notify-rust = "4.18"
 # the power requests that keep an export going (src/activity.rs), and the
 # system's voices (src/speech/winrt.rs): the version Tauri itself uses.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Media_Core",
     "Media_SpeechSynthesis",
     "Storage_Streams",
