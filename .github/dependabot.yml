@@ -15,6 +15,16 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Kept at the versions Tauri uses (apps/desktop/Cargo.toml): updated by
+      # hand, together with it. Alone, gstreamer can't be: it shares Tauri's glib.
+      # Security fixes still come.
+      - dependency-name: "gstreamer*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: windows
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: zbus
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: bun
     directory: /
     schedule:
