@@ -2876,7 +2876,7 @@ dependencies = [
  "compositor",
  "dirs 6.0.0",
  "futures-executor",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "gpu",
  "gstreamer",
  "gstreamer-app",

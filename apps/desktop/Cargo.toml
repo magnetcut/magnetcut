@@ -46,7 +46,7 @@ jsonc-parser = { version = "0.34", default-features = false, features = ["cst"] 
 tempfile = "3"
 toml_edit = "0.25"
 # Agents' tokens: made at random, kept only as their SHA-256 (src/agent/).
-getrandom = "0.3"
+getrandom = "0.4"
 sha2 = "0.11"
 # The native export (src/render/): the system decodes the sources and encodes
 # the film, and the editor's own compositor (rust/crates) draws each frame
