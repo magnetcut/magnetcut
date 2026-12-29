@@ -23,7 +23,7 @@
     "clsx": "^2.1.1",
     "culori": "^4.0.2",
     "eventemitter3": "^5.0.1",
-    "lucide-react": "^0.562.0",
+    "lucide-react": "^1.94.0",
     "magnetcut-wasm": "workspace:*",
     "mediabunny": "1.41.0",
     "next": "16.5.3",
