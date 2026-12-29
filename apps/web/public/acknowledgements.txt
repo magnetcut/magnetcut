@@ -65,8 +65,8 @@ async-task 4.7.1 (MIT)
 async-trait 0.1.92 (MIT)
 blocking 1.7.0 (MIT)
 camino 1.2.6 (MIT)
-cargo-platform 0.1.9 (MIT)
-cargo_metadata 0.19.2 (MIT)
+cargo-platform 0.3.3 (MIT)
+cargo_metadata 0.23.1 (MIT)
 concurrent-queue 2.5.0 (MIT)
 displaydoc 0.2.7 (MIT)
 dtoa 1.0.11 (MIT)
@@ -77,15 +77,15 @@ error-graph 0.1.1 (MIT)
 event-listener-strategy 0.5.4 (MIT)
 event-listener 5.4.2 (MIT)
 fastrand 2.5.0 (MIT)
-glow 0.17.0 (MIT)
-gstreamer-app-sys 0.21.1 (MIT)
-gstreamer-app 0.21.2 (MIT)
-gstreamer-base-sys 0.21.1 (MIT)
-gstreamer-base 0.21.2 (MIT)
-gstreamer-sys 0.21.2 (MIT)
-gstreamer-video-sys 0.21.2 (MIT)
-gstreamer-video 0.21.2 (MIT)
-gstreamer 0.21.3 (MIT)
+glow 0.18.0 (MIT)
+gstreamer-app-sys 0.25.4 (MIT)
+gstreamer-app 0.25.2 (MIT)
+gstreamer-base-sys 0.25.4 (MIT)
+gstreamer-base 0.25.4 (MIT)
+gstreamer-sys 0.25.4 (MIT)
+gstreamer-video-sys 0.25.4 (MIT)
+gstreamer-video 0.25.4 (MIT)
+gstreamer 0.25.4 (MIT)
 hermit-abi 0.5.3 (MIT)
 itoa 1.0.19 (MIT)
 khronos-egl 6.0.0 (MIT)
@@ -94,37 +94,32 @@ linux-raw-sys 0.12.1 (MIT)
 num_enum 0.7.6 (MIT)
 num_enum_derive 0.7.6 (MIT)
 once_cell 1.21.4 (MIT)
-option-operations 0.5.0 (MIT)
+option-operations 0.6.1 (MIT)
 ordered-stream 0.2.0 (MIT)
 paste 1.0.15 (MIT)
 pastey 0.1.1 (MIT)
+pastey 0.2.4 (MIT)
 pin-project-lite 0.2.18 (MIT)
 piper 0.2.5 (MIT)
 polling 3.11.0 (MIT)
 portable-atomic-util 0.2.8 (MIT)
 portable-atomic 1.15.0 (MIT)
-proc-macro-crate 1.3.1 (MIT)
-proc-macro-crate 2.0.2 (MIT)
 proc-macro-crate 3.5.0 (MIT)
 proc-macro2 1.0.107 (MIT)
 quote 1.0.47 (MIT)
-ref-cast-impl 1.0.27 (MIT)
-ref-cast 1.0.27 (MIT)
 rustc-hash 1.1.0 (MIT)
 rustc-hash 2.1.3 (MIT)
 rustix 1.1.6 (MIT)
 rustversion 1.0.23 (MIT)
 semver 1.0.28 (MIT)
 serde-untagged 0.1.9 (MIT)
-serde 1.0.229 (MIT)
-serde_core 1.0.229 (MIT)
-serde_derive 1.0.229 (MIT)
+serde 1.0.230 (MIT)
+serde_core 1.0.230 (MIT)
+serde_derive 1.0.230 (MIT)
 serde_derive_internals 0.29.1 (MIT)
-serde_json 1.0.154 (MIT)
+serde_json 1.0.157 (MIT)
 serde_repr 0.1.21 (MIT)
-servo_arc 0.4.3 (MIT)
 servo_arc 0.5.0 (MIT)
-syn 1.0.109 (MIT)
 syn 2.0.119 (MIT)
 syn 3.0.10 (MIT)
 thiserror-impl 1.0.69 (MIT)
@@ -201,16 +196,6 @@ DEALINGS IN THE SOFTWARE.
 
 aho-corasick 1.1.5 (MIT)
 byteorder 1.5.1 (MIT)
-jiff-core 0.1.8 (MIT)
-jiff-core 1.0.2 (MIT)
-jiff-static 0.2.46 (MIT)
-jiff-static 1.0.3 (MIT)
-jiff-tzdb-platform 0.1.3 (MIT)
-jiff-tzdb-platform 1.0.0 (MIT)
-jiff-tzdb 0.1.10 (MIT)
-jiff-tzdb 1.0.0 (MIT)
-jiff 0.2.46 (MIT)
-jiff 1.0.3 (MIT)
 memchr 2.8.3 (MIT)
 termcolor 1.4.1 (MIT)
 walkdir 2.5.1 (MIT)
@@ -606,17 +591,17 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-atk-sys 0.18.2 (MIT)
-cairo-sys-rs 0.18.2 (MIT)
-gdk-pixbuf-sys 0.18.0 (MIT)
-gdk-sys 0.18.2 (MIT)
-gdkwayland-sys 0.18.2 (MIT)
-gdkx11-sys 0.18.2 (MIT)
-gio-sys 0.18.1 (MIT)
-glib-sys 0.18.1 (MIT)
-gobject-sys 0.18.0 (MIT)
-gtk-sys 0.18.2 (MIT)
-pango-sys 0.18.0 (MIT)
+atk-sys 0.19.0 (MIT)
+cairo-sys-rs 0.22.9 (MIT)
+gdk-pixbuf-sys 0.22.9 (MIT)
+gdk-sys 0.19.0 (MIT)
+gdkwayland-sys 0.19.0 (MIT)
+gdkx11-sys 0.19.0 (MIT)
+gio-sys 0.22.11 (MIT)
+glib-sys 0.22.11 (MIT)
+gobject-sys 0.22.9 (MIT)
+gtk-sys 0.19.0 (MIT)
+pango-sys 0.22.11 (MIT)
 raw-window-metal 1.1.0 (MIT)
 siphasher 1.0.4 (MIT)
 
@@ -640,17 +625,17 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-atk 0.18.2 (MIT)
-cairo-rs 0.18.5 (MIT)
-gdk-pixbuf 0.18.5 (MIT)
-gdk 0.18.2 (MIT)
-gdkx11 0.18.2 (MIT)
-gio 0.18.4 (MIT)
-glib-macros 0.18.5 (MIT)
-glib 0.18.5 (MIT)
-gtk3-macros 0.18.2 (MIT)
-gtk 0.18.2 (MIT)
-pango 0.18.3 (MIT)
+atk 0.19.0 (MIT)
+cairo-rs 0.22.11 (MIT)
+gdk-pixbuf 0.22.11 (MIT)
+gdk 0.19.0 (MIT)
+gdkx11 0.19.0 (MIT)
+gio 0.22.11 (MIT)
+glib-macros 0.22.11 (MIT)
+glib 0.22.11 (MIT)
+gtk3-macros 0.19.0 (MIT)
+gtk 0.19.0 (MIT)
+pango 0.22.9 (MIT)
 
 The gtk-rs Project is licensed under the MIT license, see the LICENSE file or
 <http://opensource.org/licenses/MIT>.
@@ -688,7 +673,7 @@ SOFTWARE.
 ------------------------------------------------------------------------------
 
 atomic-waker 1.1.2 (MIT)
-futures-lite 2.6.1 (MIT)
+futures-lite 2.7.0 (MIT)
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -852,7 +837,6 @@ openssl-probe 0.2.2 (MIT)
 openssl-sys 0.9.118 (MIT)
 rustc-demangle 0.1.28 (MIT)
 socket2 0.6.5 (MIT)
-toml_datetime 0.6.3 (MIT)
 wasm-bindgen-futures 0.4.80 (MIT)
 wasm-bindgen-macro-support 0.2.130 (MIT)
 wasm-bindgen-macro 0.2.130 (MIT)
@@ -973,10 +957,7 @@ DEALINGS IN THE SOFTWARE.
 ------------------------------------------------------------------------------
 
 bit-set 0.11.1 (MIT)
-bit-set 0.8.0 (MIT)
 bit-vec 0.10.2 (MIT)
-bit-vec 0.8.0 (MIT)
-bit-vec 0.9.1 (MIT)
 
 Copyright (c) 2023 The Rust Project Developers
 
@@ -1006,37 +987,6 @@ DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-bit-set 0.9.1 (MIT)
-
-Copyright (c) 2026 The Rust Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------------
-
-bitflags 1.3.2 (MIT)
 bitflags 2.13.2 (MIT)
 glob 0.3.4 (MIT)
 log 0.4.35 (MIT)
@@ -1084,36 +1034,6 @@ DEALINGS IN THE SOFTWARE.
 bitstream-io 4.10.0 (MIT)
 
 Copyright (c) 2017 Brian Langenberger
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------------
-
-block-buffer 0.10.4 (MIT)
-
-Copyright (c) 2018-2019 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -1261,31 +1181,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-
-------------------------------------------------------------------------------
-
-bs58 0.5.1 (MIT)
-
-MIT License
-Copyright (c) 2016 The roaring-rs developers.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
-of the Software, and to permit persons to whom the Software is furnished to do
-so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ------------------------------------------------------------------------------
 
@@ -1505,32 +1400,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------------
-
-chrono 0.4.45 (MIT)
-
-MIT License
-
-Copyright (c) the chrono authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ------------------------------------------------------------------------------
 
@@ -1926,7 +1795,6 @@ core-foundation 0.10.1 (MIT)
 core-graphics-types 0.2.0 (MIT)
 core-graphics 0.25.0 (MIT)
 string_cache 0.11.0 (MIT)
-string_cache 0.9.0 (MIT)
 
 Copyright (c) 2012-2013 Mozilla Foundation
 
@@ -1989,36 +1857,6 @@ DEALINGS IN THE SOFTWARE.
 cpubits 0.1.1 (MIT)
 
 Copyright (c) 2023-2026 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------------
-
-cpufeatures 0.2.17 (MIT)
-
-Copyright (c) 2020-2025 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -2790,36 +2628,6 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-crypto-common 0.1.7 (MIT)
-
-Copyright (c) 2021 RustCrypto Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------------
-
 crypto-common 0.2.2 (MIT)
 
 Copyright (c) 2021-2026 RustCrypto Developers
@@ -3230,386 +3038,6 @@ Source: https://crates.io/crates/cssparser-macros/0.7.1
 
 ------------------------------------------------------------------------------
 
-cssparser 0.37.0 (MPL-2.0)
-
-Mozilla Public License Version 2.0
-==================================
-
-1. Definitions
---------------
-
-1.1. "Contributor"
-    means each individual or legal entity that creates, contributes to
-    the creation of, or owns Covered Software.
-
-1.2. "Contributor Version"
-    means the combination of the Contributions of others (if any) used
-    by a Contributor and that particular Contributor's Contribution.
-
-1.3. "Contribution"
-    means Covered Software of a particular Contributor.
-
-1.4. "Covered Software"
-    means Source Code Form to which the initial Contributor has attached
-    the notice in Exhibit A, the Executable Form of such Source Code
-    Form, and Modifications of such Source Code Form, in each case
-    including portions thereof.
-
-1.5. "Incompatible With Secondary Licenses"
-    means
-
-    (a) that the initial Contributor has attached the notice described
-        in Exhibit B to the Covered Software; or
-
-    (b) that the Covered Software was made available under the terms of
-        version 1.1 or earlier of the License, but not also under the
-        terms of a Secondary License.
-
-1.6. "Executable Form"
-    means any form of the work other than Source Code Form.
-
-1.7. "Larger Work"
-    means a work that combines Covered Software with other material, in
-    a separate file or files, that is not Covered Software.
-
-1.8. "License"
-    means this document.
-
-1.9. "Licensable"
-    means having the right to grant, to the maximum extent possible,
-    whether at the time of the initial grant or subsequently, any and
-    all of the rights conveyed by this License.
-
-1.10. "Modifications"
-    means any of the following:
-
-    (a) any file in Source Code Form that results from an addition to,
-        deletion from, or modification of the contents of Covered
-        Software; or
-
-    (b) any new file in Source Code Form that contains any Covered
-        Software.
-
-1.11. "Patent Claims" of a Contributor
-    means any patent claim(s), including without limitation, method,
-    process, and apparatus claims, in any patent Licensable by such
-    Contributor that would be infringed, but for the grant of the
-    License, by the making, using, selling, offering for sale, having
-    made, import, or transfer of either its Contributions or its
-    Contributor Version.
-
-1.12. "Secondary License"
-    means either the GNU General Public License, Version 2.0, the GNU
-    Lesser General Public License, Version 2.1, the GNU Affero General
-    Public License, Version 3.0, or any later versions of those
-    licenses.
-
-1.13. "Source Code Form"
-    means the form of the work preferred for making modifications.
-
-1.14. "You" (or "Your")
-    means an individual or a legal entity exercising rights under this
-    License. For legal entities, "You" includes any entity that
-    controls, is controlled by, or is under common control with You. For
-    purposes of this definition, "control" means (a) the power, direct
-    or indirect, to cause the direction or management of such entity,
-    whether by contract or otherwise, or (b) ownership of more than
-    fifty percent (50%) of the outstanding shares or beneficial
-    ownership of such entity.
-
-2. License Grants and Conditions
---------------------------------
-
-2.1. Grants
-
-Each Contributor hereby grants You a world-wide, royalty-free,
-non-exclusive license:
-
-(a) under intellectual property rights (other than patent or trademark)
-    Licensable by such Contributor to use, reproduce, make available,
-    modify, display, perform, distribute, and otherwise exploit its
-    Contributions, either on an unmodified basis, with Modifications, or
-    as part of a Larger Work; and
-
-(b) under Patent Claims of such Contributor to make, use, sell, offer
-    for sale, have made, import, and otherwise transfer either its
-    Contributions or its Contributor Version.
-
-2.2. Effective Date
-
-The licenses granted in Section 2.1 with respect to any Contribution
-become effective for each Contribution on the date the Contributor first
-distributes such Contribution.
-
-2.3. Limitations on Grant Scope
-
-The licenses granted in this Section 2 are the only rights granted under
-this License. No additional rights or licenses will be implied from the
-distribution or licensing of Covered Software under this License.
-Notwithstanding Section 2.1(b) above, no patent license is granted by a
-Contributor:
-
-(a) for any code that a Contributor has removed from Covered Software;
-    or
-
-(b) for infringements caused by: (i) Your and any other third party's
-    modifications of Covered Software, or (ii) the combination of its
-    Contributions with other software (except as part of its Contributor
-    Version); or
-
-(c) under Patent Claims infringed by Covered Software in the absence of
-    its Contributions.
-
-This License does not grant any rights in the trademarks, service marks,
-or logos of any Contributor (except as may be necessary to comply with
-the notice requirements in Section 3.4).
-
-2.4. Subsequent Licenses
-
-No Contributor makes additional grants as a result of Your choice to
-distribute the Covered Software under a subsequent version of this
-License (see Section 10.2) or under the terms of a Secondary License (if
-permitted under the terms of Section 3.3).
-
-2.5. Representation
-
-Each Contributor represents that the Contributor believes its
-Contributions are its original creation(s) or it has sufficient rights
-to grant the rights to its Contributions conveyed by this License.
-
-2.6. Fair Use
-
-This License is not intended to limit any rights You have under
-applicable copyright doctrines of fair use, fair dealing, or other
-equivalents.
-
-2.7. Conditions
-
-Sections 3.1, 3.2, 3.3, and 3.4 are conditions of the licenses granted
-in Section 2.1.
-
-3. Responsibilities
--------------------
-
-3.1. Distribution of Source Form
-
-All distribution of Covered Software in Source Code Form, including any
-Modifications that You create or to which You contribute, must be under
-the terms of this License. You must inform recipients that the Source
-Code Form of the Covered Software is governed by the terms of this
-License, and how they can obtain a copy of this License. You may not
-attempt to alter or restrict the recipients' rights in the Source Code
-Form.
-
-3.2. Distribution of Executable Form
-
-If You distribute Covered Software in Executable Form then:
-
-(a) such Covered Software must also be made available in Source Code
-    Form, as described in Section 3.1, and You must inform recipients of
-    the Executable Form how they can obtain a copy of such Source Code
-    Form by reasonable means in a timely manner, at a charge no more
-    than the cost of distribution to the recipient; and
-
-(b) You may distribute such Executable Form under the terms of this
-    License, or sublicense it under different terms, provided that the
-    license for the Executable Form does not attempt to limit or alter
-    the recipients' rights in the Source Code Form under this License.
-
-3.3. Distribution of a Larger Work
-
-You may create and distribute a Larger Work under terms of Your choice,
-provided that You also comply with the requirements of this License for
-the Covered Software. If the Larger Work is a combination of Covered
-Software with a work governed by one or more Secondary Licenses, and the
-Covered Software is not Incompatible With Secondary Licenses, this
-License permits You to additionally distribute such Covered Software
-under the terms of such Secondary License(s), so that the recipient of
-the Larger Work may, at their option, further distribute the Covered
-Software under the terms of either this License or such Secondary
-License(s).
-
-3.4. Notices
-
-You may not remove or alter the substance of any license notices
-(including copyright notices, patent notices, disclaimers of warranty,
-or limitations of liability) contained within the Source Code Form of
-the Covered Software, except that You may alter any license notices to
-the extent required to remedy known factual inaccuracies.
-
-3.5. Application of Additional Terms
-
-You may choose to offer, and to charge a fee for, warranty, support,
-indemnity or liability obligations to one or more recipients of Covered
-Software. However, You may do so only on Your own behalf, and not on
-behalf of any Contributor. You must make it absolutely clear that any
-such warranty, support, indemnity, or liability obligation is offered by
-You alone, and You hereby agree to indemnify every Contributor for any
-liability incurred by such Contributor as a result of warranty, support,
-indemnity or liability terms You offer. You may include additional
-disclaimers of warranty and limitations of liability specific to any
-jurisdiction.
-
-4. Inability to Comply Due to Statute or Regulation
----------------------------------------------------
-
-If it is impossible for You to comply with any of the terms of this
-License with respect to some or all of the Covered Software due to
-statute, judicial order, or regulation then You must: (a) comply with
-the terms of this License to the maximum extent possible; and (b)
-describe the limitations and the code they affect. Such description must
-be placed in a text file included with all distributions of the Covered
-Software under this License. Except to the extent prohibited by statute
-or regulation, such description must be sufficiently detailed for a
-recipient of ordinary skill to be able to understand it.
-
-5. Termination
---------------
-
-5.1. The rights granted under this License will terminate automatically
-if You fail to comply with any of its terms. However, if You become
-compliant, then the rights granted under this License from a particular
-Contributor are reinstated (a) provisionally, unless and until such
-Contributor explicitly and finally terminates Your grants, and (b) on an
-ongoing basis, if such Contributor fails to notify You of the
-non-compliance by some reasonable means prior to 60 days after You have
-come back into compliance. Moreover, Your grants from a particular
-Contributor are reinstated on an ongoing basis if such Contributor
-notifies You of the non-compliance by some reasonable means, this is the
-first time You have received notice of non-compliance with this License
-from such Contributor, and You become compliant prior to 30 days after
-Your receipt of the notice.
-
-5.2. If You initiate litigation against any entity by asserting a patent
-infringement claim (excluding declaratory judgment actions,
-counter-claims, and cross-claims) alleging that a Contributor Version
-directly or indirectly infringes any patent, then the rights granted to
-You by any and all Contributors for the Covered Software under Section
-2.1 of this License shall terminate.
-
-5.3. In the event of termination under Sections 5.1 or 5.2 above, all
-end user license agreements (excluding distributors and resellers) which
-have been validly granted by You or Your distributors under this License
-prior to termination shall survive termination.
-
-************************************************************************
-*                                                                      *
-*  6. Disclaimer of Warranty                                           *
-*  -------------------------                                           *
-*                                                                      *
-*  Covered Software is provided under this License on an "as is"       *
-*  basis, without warranty of any kind, either expressed, implied, or  *
-*  statutory, including, without limitation, warranties that the       *
-*  Covered Software is free of defects, merchantable, fit for a        *
-*  particular purpose or non-infringing. The entire risk as to the     *
-*  quality and performance of the Covered Software is with You.        *
-*  Should any Covered Software prove defective in any respect, You     *
-*  (not any Contributor) assume the cost of any necessary servicing,   *
-*  repair, or correction. This disclaimer of warranty constitutes an   *
-*  essential part of this License. No use of any Covered Software is   *
-*  authorized under this License except under this disclaimer.         *
-*                                                                      *
-************************************************************************
-
-************************************************************************
-*                                                                      *
-*  7. Limitation of Liability                                          *
-*  --------------------------                                          *
-*                                                                      *
-*  Under no circumstances and under no legal theory, whether tort      *
-*  (including negligence), contract, or otherwise, shall any           *
-*  Contributor, or anyone who distributes Covered Software as          *
-*  permitted above, be liable to You for any direct, indirect,         *
-*  special, incidental, or consequential damages of any character      *
-*  including, without limitation, damages for lost profits, loss of    *
-*  goodwill, work stoppage, computer failure or malfunction, or any    *
-*  and all other commercial damages or losses, even if such party      *
-*  shall have been informed of the possibility of such damages. This   *
-*  limitation of liability shall not apply to liability for death or   *
-*  personal injury resulting from such party's negligence to the       *
-*  extent applicable law prohibits such limitation. Some               *
-*  jurisdictions do not allow the exclusion or limitation of           *
-*  incidental or consequential damages, so this exclusion and          *
-*  limitation may not apply to You.                                    *
-*                                                                      *
-************************************************************************
-
-8. Litigation
--------------
-
-Any litigation relating to this License may be brought only in the
-courts of a jurisdiction where the defendant maintains its principal
-place of business and such litigation shall be governed by laws of that
-jurisdiction, without reference to its conflict-of-law provisions.
-Nothing in this Section shall prevent a party's ability to bring
-cross-claims or counter-claims.
-
-9. Miscellaneous
-----------------
-
-This License represents the complete agreement concerning the subject
-matter hereof. If any provision of this License is held to be
-unenforceable, such provision shall be reformed only to the extent
-necessary to make it enforceable. Any law or regulation which provides
-that the language of a contract shall be construed against the drafter
-shall not be used to construe this License against a Contributor.
-
-10. Versions of the License
----------------------------
-
-10.1. New Versions
-
-Mozilla Foundation is the license steward. Except as provided in Section
-10.3, no one other than the license steward has the right to modify or
-publish new versions of this License. Each version will be given a
-distinguishing version number.
-
-10.2. Effect of New Versions
-
-You may distribute the Covered Software under the terms of the version
-of the License under which You originally received the Covered Software,
-or under the terms of any subsequent version published by the license
-steward.
-
-10.3. Modified Versions
-
-If you create software not governed by this License, and you want to
-create a new license for such software, you may create and use a
-modified version of this License if you rename the license and remove
-any references to the name of the license steward (except to note that
-such modified license differs from this License).
-
-10.4. Distributing Source Code Form that is Incompatible With Secondary
-Licenses
-
-If You choose to distribute Source Code Form that is Incompatible With
-Secondary Licenses under the terms of this version of the License, the
-notice described in Exhibit B of this License must be attached.
-
-Exhibit A - Source Code Form License Notice
--------------------------------------------
-
-  This Source Code Form is subject to the terms of the Mozilla Public
-  License, v. 2.0. If a copy of the MPL was not distributed with this
-  file, You can obtain one at http://mozilla.org/MPL/2.0/.
-
-If it is not possible or desirable to put the notice in a particular
-file, then You may include the notice in a location (such as a LICENSE
-file in a relevant directory) where a recipient would be likely to look
-for such a notice.
-
-You may add additional accurate notices of copyright ownership.
-
-Exhibit B - "Incompatible With Secondary Licenses" Notice
----------------------------------------------------------
-
-  This Source Code Form is "Incompatible With Secondary Licenses", as
-  defined by the Mozilla Public License, v. 2.0.
-
-Source: https://crates.io/crates/cssparser/0.37.0
-
-------------------------------------------------------------------------------
-
 cssparser 0.38.0 (MPL-2.0)
 
 Mozilla Public License Version 2.0
@@ -3992,7 +3420,6 @@ Source: https://crates.io/crates/cssparser/0.38.0
 
 ctor 1.0.14 (MIT)
 link-section 0.19.4 (MIT)
-tinyvec 1.13.3 (MIT)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -4342,37 +3769,6 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-digest 0.10.7 (MIT)
-hmac 0.13.0 (MIT)
-
-Copyright (c) 2017 Artyom Pavlov
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------------
-
 digest 0.11.3 (MIT)
 
 Copyright (c) 2017-2025 RustCrypto Developers
@@ -4556,7 +3952,6 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-dom_query 0.28.0 (MIT)
 dom_query 0.30.0 (MIT)
 
 MIT License
@@ -5381,8 +4776,8 @@ SOFTWARE.
 ------------------------------------------------------------------------------
 
 either 1.19.0 (MIT)
-itertools 0.12.1 (MIT)
 itertools 0.14.0 (MIT)
+itertools 0.15.0 (MIT)
 serde_with 3.25.0 (MIT)
 serde_with_macros 3.25.0 (MIT)
 
@@ -5712,7 +5107,6 @@ SOFTWARE.
 
 findshlibs 0.10.2 (MIT)
 gimli 0.34.0 (MIT)
-heck 0.4.1 (MIT)
 heck 0.5.0 (MIT)
 unicode-segmentation 1.13.3 (MIT)
 unicode-width 0.2.3 (MIT)
@@ -5805,7 +5199,6 @@ DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-foldhash 0.1.5 (Zlib)
 foldhash 0.2.0 (Zlib)
 
 Copyright (c) 2024 Orson Peters
@@ -5923,32 +5316,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------------
-
-generic-array 0.14.7 (MIT)
-
-The MIT License (MIT)
-
-Copyright (c) 2015 Bartłomiej Kamiński
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ------------------------------------------------------------------------------
 
@@ -6775,33 +6142,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ------------------------------------------------------------------------------
 
-gpu-descriptor-types 0.2.0 (MIT)
-gpu-descriptor 0.3.2 (MIT)
-
-MIT License
-
-Copyright (c) Zakarum
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
 half 2.7.1 (MIT)
 ident_case 1.0.1 (MIT)
 simdutf8 0.1.5 (MIT)
@@ -6829,7 +6169,6 @@ SOFTWARE.
 ------------------------------------------------------------------------------
 
 hashbrown 0.12.3 (MIT)
-hashbrown 0.15.5 (MIT)
 hashbrown 0.16.1 (MIT)
 hashbrown 0.17.2 (MIT)
 
@@ -6886,16 +6225,40 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-hexf-parse 0.2.1 (CC0-1.0)
-
-Licensed under CC0-1.0: https://spdx.org/licenses/CC0-1.0.html
-
-------------------------------------------------------------------------------
-
 hkdf 0.13.0 (MIT)
 
 Copyright (c) 2015-2018 Vlad Filippov
 Copyright (c) 2018-2021 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+
+hmac 0.13.0 (MIT)
+
+Copyright (c) 2017 Artyom Pavlov
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -6950,11 +6313,8 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-html5ever 0.39.0 (MIT)
 html5ever 0.40.1 (MIT)
-markup5ever 0.39.0 (MIT)
 markup5ever 0.40.0 (MIT)
-web_atoms 0.2.6 (MIT)
 web_atoms 0.3.0 (MIT)
 
 Copyright (c) 2014 The html5ever Project Developers
@@ -7163,37 +6523,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-
-------------------------------------------------------------------------------
-
-iana-time-zone-haiku 0.1.2 (MIT)
-iana-time-zone 0.1.65 (MIT)
-
-Copyright (c) 2020 Andrew D. Straw
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
@@ -7480,9 +6809,9 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-javascriptcore-rs-sys 1.1.1 (MIT)
-soup3-sys 0.5.0 (MIT)
-soup3 0.5.0 (MIT)
+javascriptcore-rs-sys 2.1.0 (MIT)
+soup3-sys 0.9.0 (MIT)
+soup3 0.9.0 (MIT)
 
 The MIT License (MIT)
 
@@ -7508,7 +6837,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-javascriptcore-rs 1.1.2 (MIT)
+javascriptcore-rs 2.1.0 (MIT)
 
 The MIT License (MIT)
 
@@ -7612,7 +6941,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-json-patch 4.2.0 (MIT)
+json-patch 5.0.0 (MIT)
 
 MIT License
 
@@ -7638,7 +6967,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-jsonc-parser 0.27.1 (MIT)
+jsonc-parser 0.34.2 (MIT)
 
 The MIT License (MIT)
 
@@ -7664,7 +6993,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-jsonptr 0.7.1 (MIT)
+jsonptr 0.8.2 (MIT)
 
 MIT License
 
@@ -7714,7 +7043,37 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-libappindicator-sys 0.9.0 (MIT)
+kstring 2.0.2 (MIT)
+serde_spanned 1.1.3 (MIT)
+toml 1.2.3+spec-1.1.0 (MIT)
+toml_datetime 1.1.3+spec-1.1.0 (MIT)
+toml_edit 0.25.22+spec-1.1.0 (MIT)
+toml_parser 1.1.7+spec-1.1.0 (MIT)
+toml_writer 1.2.0+spec-1.1.0 (MIT)
+
+Copyright (c) Individual contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
+
+libappindicator-sys 0.10.0 (MIT)
 
 MIT License
 
@@ -7740,7 +7099,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-libappindicator 0.9.0 (MIT)
+libappindicator 0.10.0 (MIT)
 
 MIT License
 
@@ -7767,7 +7126,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-libc 0.2.191 (MIT)
+libc 0.2.192 (MIT)
 
 Copyright (c) The Rust Project Developers
 
@@ -7797,8 +7156,8 @@ DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-libloading 0.7.4 (ISC)
 libloading 0.8.9 (ISC)
+libloading 0.9.1 (ISC)
 
 Copyright © 2015, Simonas Kazlauskas
 
@@ -7929,7 +7288,7 @@ DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-mac-notification-sys 0.6.15 (MIT)
+mac-notification-sys 0.6.16 (MIT)
 
 MIT License
 
@@ -7982,6 +7341,33 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+
+macro_rules_attribute-proc_macro 0.2.3 (MIT)
+macro_rules_attribute 0.2.3 (MIT)
+
+MIT License
+
+Copyright (c) 2019 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ------------------------------------------------------------------------------
 
@@ -8311,7 +7697,7 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-muda 0.20.0 (MIT)
+muda 0.22.3 (MIT)
 
 MIT License
 
@@ -8429,20 +7815,23 @@ DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-naga 29.0.1 (MIT)
-wgpu-core-deps-apple 29.0.4 (MIT)
-wgpu-core-deps-emscripten 29.0.4 (MIT)
-wgpu-core-deps-wasm 29.0.4 (MIT)
-wgpu-core-deps-windows-linux-android 29.0.4 (MIT)
-wgpu-core 29.0.4 (MIT)
-wgpu-hal 29.0.4 (MIT)
-wgpu-naga-bridge 29.0.4 (MIT)
-wgpu-types 29.0.4 (MIT)
-wgpu 29.0.4 (MIT)
+naga-types 31.0.1 (MIT)
+naga 31.0.1 (MIT)
+wgpu-core-deps-apple 31.0.1 (MIT)
+wgpu-core-deps-emscripten 31.0.1 (MIT)
+wgpu-core-deps-linux-android-bsd 31.0.1 (MIT)
+wgpu-core-deps-wasm 31.0.1 (MIT)
+wgpu-core-deps-windows 31.0.1 (MIT)
+wgpu-core 31.0.1 (MIT)
+wgpu-hal 31.0.1 (MIT)
+wgpu-naga-bridge 31.0.1 (MIT)
+wgpu-sync 31.0.1 (MIT)
+wgpu-types 31.0.1 (MIT)
+wgpu 31.0.1 (MIT)
 
 MIT License
 
-Copyright (c) 2025 The gfx-rs developers
+Copyright (c) 2026 The gfx-rs developers
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -8711,7 +8100,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-notify-rust 4.19.0 (MIT)
+notify-rust 4.19.1 (MIT)
 
 MIT License
 
@@ -9338,6 +8727,32 @@ objc2-ui-kit 0.3.2 (MIT)
 MIT License
 
 Copyright (c) the objc2-ui-kit authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
+
+objc2-uniform-type-identifiers 0.3.2 (MIT)
+
+MIT License
+
+Copyright (c) the objc2-uniform-type-identifiers authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -10402,13 +9817,9 @@ DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-phf 0.13.1 (MIT)
 phf 0.14.0 (MIT)
-phf_generator 0.13.1 (MIT)
 phf_generator 0.14.0 (MIT)
-phf_macros 0.13.1 (MIT)
 phf_macros 0.14.0 (MIT)
-phf_shared 0.13.1 (MIT)
 phf_shared 0.14.0 (MIT)
 
 The MIT License (MIT)
@@ -10568,32 +9979,6 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-pretty-hex 0.4.3 (MIT)
-
-MIT License
-
-Copyright (c) 2018 Andrei Volnin
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
 primal-check 0.3.4 (MIT)
 
 Copyright (c) 2014 Huon Wilson
@@ -10621,33 +10006,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------------
-
-proc-macro-error-attr 1.0.4 (MIT)
-proc-macro-error 1.0.4 (MIT)
-
-MIT License
-
-Copyright (c) 2019-2020 CreepySkeleton
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ------------------------------------------------------------------------------
 
@@ -11062,7 +10420,7 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-rfd 0.17.2 (MIT)
+rfd 0.18.0 (MIT)
 
 MIT License
 
@@ -11162,8 +10520,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ------------------------------------------------------------------------------
 
 schemars 0.8.22 (MIT)
-schemars 0.9.0 (MIT)
-schemars 1.2.3 (MIT)
 schemars_derive 0.8.22 (MIT)
 
 MIT License
@@ -11453,386 +10809,6 @@ EXHIBIT A.
 This file contains Original Code and/or Modifications of Original Code as defined in and that are subject to the Apple Public Source License Version 2.0 (the 'License').  You may not use this file except in compliance with the License.  Please obtain a copy of the License at http://www.opensource.apple.com/apsl/ and read it before using this file.
 
 The Original Code and all software distributed under the License are distributed on an 'AS IS' basis, WITHOUT WARRANTY OF ANY KIND, EITHER EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES, INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, QUIET ENJOYMENT OR NON-INFRINGEMENT.  Please see the License for the specific language governing rights and limitations under the License."
-
-------------------------------------------------------------------------------
-
-selectors 0.38.0 (MPL-2.0)
-
-Mozilla Public License Version 2.0
-==================================
-
-1. Definitions
---------------
-
-1.1. "Contributor"
-    means each individual or legal entity that creates, contributes to
-    the creation of, or owns Covered Software.
-
-1.2. "Contributor Version"
-    means the combination of the Contributions of others (if any) used
-    by a Contributor and that particular Contributor's Contribution.
-
-1.3. "Contribution"
-    means Covered Software of a particular Contributor.
-
-1.4. "Covered Software"
-    means Source Code Form to which the initial Contributor has attached
-    the notice in Exhibit A, the Executable Form of such Source Code
-    Form, and Modifications of such Source Code Form, in each case
-    including portions thereof.
-
-1.5. "Incompatible With Secondary Licenses"
-    means
-
-    (a) that the initial Contributor has attached the notice described
-        in Exhibit B to the Covered Software; or
-
-    (b) that the Covered Software was made available under the terms of
-        version 1.1 or earlier of the License, but not also under the
-        terms of a Secondary License.
-
-1.6. "Executable Form"
-    means any form of the work other than Source Code Form.
-
-1.7. "Larger Work"
-    means a work that combines Covered Software with other material, in
-    a separate file or files, that is not Covered Software.
-
-1.8. "License"
-    means this document.
-
-1.9. "Licensable"
-    means having the right to grant, to the maximum extent possible,
-    whether at the time of the initial grant or subsequently, any and
-    all of the rights conveyed by this License.
-
-1.10. "Modifications"
-    means any of the following:
-
-    (a) any file in Source Code Form that results from an addition to,
-        deletion from, or modification of the contents of Covered
-        Software; or
-
-    (b) any new file in Source Code Form that contains any Covered
-        Software.
-
-1.11. "Patent Claims" of a Contributor
-    means any patent claim(s), including without limitation, method,
-    process, and apparatus claims, in any patent Licensable by such
-    Contributor that would be infringed, but for the grant of the
-    License, by the making, using, selling, offering for sale, having
-    made, import, or transfer of either its Contributions or its
-    Contributor Version.
-
-1.12. "Secondary License"
-    means either the GNU General Public License, Version 2.0, the GNU
-    Lesser General Public License, Version 2.1, the GNU Affero General
-    Public License, Version 3.0, or any later versions of those
-    licenses.
-
-1.13. "Source Code Form"
-    means the form of the work preferred for making modifications.
-
-1.14. "You" (or "Your")
-    means an individual or a legal entity exercising rights under this
-    License. For legal entities, "You" includes any entity that
-    controls, is controlled by, or is under common control with You. For
-    purposes of this definition, "control" means (a) the power, direct
-    or indirect, to cause the direction or management of such entity,
-    whether by contract or otherwise, or (b) ownership of more than
-    fifty percent (50%) of the outstanding shares or beneficial
-    ownership of such entity.
-
-2. License Grants and Conditions
---------------------------------
-
-2.1. Grants
-
-Each Contributor hereby grants You a world-wide, royalty-free,
-non-exclusive license:
-
-(a) under intellectual property rights (other than patent or trademark)
-    Licensable by such Contributor to use, reproduce, make available,
-    modify, display, perform, distribute, and otherwise exploit its
-    Contributions, either on an unmodified basis, with Modifications, or
-    as part of a Larger Work; and
-
-(b) under Patent Claims of such Contributor to make, use, sell, offer
-    for sale, have made, import, and otherwise transfer either its
-    Contributions or its Contributor Version.
-
-2.2. Effective Date
-
-The licenses granted in Section 2.1 with respect to any Contribution
-become effective for each Contribution on the date the Contributor first
-distributes such Contribution.
-
-2.3. Limitations on Grant Scope
-
-The licenses granted in this Section 2 are the only rights granted under
-this License. No additional rights or licenses will be implied from the
-distribution or licensing of Covered Software under this License.
-Notwithstanding Section 2.1(b) above, no patent license is granted by a
-Contributor:
-
-(a) for any code that a Contributor has removed from Covered Software;
-    or
-
-(b) for infringements caused by: (i) Your and any other third party's
-    modifications of Covered Software, or (ii) the combination of its
-    Contributions with other software (except as part of its Contributor
-    Version); or
-
-(c) under Patent Claims infringed by Covered Software in the absence of
-    its Contributions.
-
-This License does not grant any rights in the trademarks, service marks,
-or logos of any Contributor (except as may be necessary to comply with
-the notice requirements in Section 3.4).
-
-2.4. Subsequent Licenses
-
-No Contributor makes additional grants as a result of Your choice to
-distribute the Covered Software under a subsequent version of this
-License (see Section 10.2) or under the terms of a Secondary License (if
-permitted under the terms of Section 3.3).
-
-2.5. Representation
-
-Each Contributor represents that the Contributor believes its
-Contributions are its original creation(s) or it has sufficient rights
-to grant the rights to its Contributions conveyed by this License.
-
-2.6. Fair Use
-
-This License is not intended to limit any rights You have under
-applicable copyright doctrines of fair use, fair dealing, or other
-equivalents.
-
-2.7. Conditions
-
-Sections 3.1, 3.2, 3.3, and 3.4 are conditions of the licenses granted
-in Section 2.1.
-
-3. Responsibilities
--------------------
-
-3.1. Distribution of Source Form
-
-All distribution of Covered Software in Source Code Form, including any
-Modifications that You create or to which You contribute, must be under
-the terms of this License. You must inform recipients that the Source
-Code Form of the Covered Software is governed by the terms of this
-License, and how they can obtain a copy of this License. You may not
-attempt to alter or restrict the recipients' rights in the Source Code
-Form.
-
-3.2. Distribution of Executable Form
-
-If You distribute Covered Software in Executable Form then:
-
-(a) such Covered Software must also be made available in Source Code
-    Form, as described in Section 3.1, and You must inform recipients of
-    the Executable Form how they can obtain a copy of such Source Code
-    Form by reasonable means in a timely manner, at a charge no more
-    than the cost of distribution to the recipient; and
-
-(b) You may distribute such Executable Form under the terms of this
-    License, or sublicense it under different terms, provided that the
-    license for the Executable Form does not attempt to limit or alter
-    the recipients' rights in the Source Code Form under this License.
-
-3.3. Distribution of a Larger Work
-
-You may create and distribute a Larger Work under terms of Your choice,
-provided that You also comply with the requirements of this License for
-the Covered Software. If the Larger Work is a combination of Covered
-Software with a work governed by one or more Secondary Licenses, and the
-Covered Software is not Incompatible With Secondary Licenses, this
-License permits You to additionally distribute such Covered Software
-under the terms of such Secondary License(s), so that the recipient of
-the Larger Work may, at their option, further distribute the Covered
-Software under the terms of either this License or such Secondary
-License(s).
-
-3.4. Notices
-
-You may not remove or alter the substance of any license notices
-(including copyright notices, patent notices, disclaimers of warranty,
-or limitations of liability) contained within the Source Code Form of
-the Covered Software, except that You may alter any license notices to
-the extent required to remedy known factual inaccuracies.
-
-3.5. Application of Additional Terms
-
-You may choose to offer, and to charge a fee for, warranty, support,
-indemnity or liability obligations to one or more recipients of Covered
-Software. However, You may do so only on Your own behalf, and not on
-behalf of any Contributor. You must make it absolutely clear that any
-such warranty, support, indemnity, or liability obligation is offered by
-You alone, and You hereby agree to indemnify every Contributor for any
-liability incurred by such Contributor as a result of warranty, support,
-indemnity or liability terms You offer. You may include additional
-disclaimers of warranty and limitations of liability specific to any
-jurisdiction.
-
-4. Inability to Comply Due to Statute or Regulation
----------------------------------------------------
-
-If it is impossible for You to comply with any of the terms of this
-License with respect to some or all of the Covered Software due to
-statute, judicial order, or regulation then You must: (a) comply with
-the terms of this License to the maximum extent possible; and (b)
-describe the limitations and the code they affect. Such description must
-be placed in a text file included with all distributions of the Covered
-Software under this License. Except to the extent prohibited by statute
-or regulation, such description must be sufficiently detailed for a
-recipient of ordinary skill to be able to understand it.
-
-5. Termination
---------------
-
-5.1. The rights granted under this License will terminate automatically
-if You fail to comply with any of its terms. However, if You become
-compliant, then the rights granted under this License from a particular
-Contributor are reinstated (a) provisionally, unless and until such
-Contributor explicitly and finally terminates Your grants, and (b) on an
-ongoing basis, if such Contributor fails to notify You of the
-non-compliance by some reasonable means prior to 60 days after You have
-come back into compliance. Moreover, Your grants from a particular
-Contributor are reinstated on an ongoing basis if such Contributor
-notifies You of the non-compliance by some reasonable means, this is the
-first time You have received notice of non-compliance with this License
-from such Contributor, and You become compliant prior to 30 days after
-Your receipt of the notice.
-
-5.2. If You initiate litigation against any entity by asserting a patent
-infringement claim (excluding declaratory judgment actions,
-counter-claims, and cross-claims) alleging that a Contributor Version
-directly or indirectly infringes any patent, then the rights granted to
-You by any and all Contributors for the Covered Software under Section
-2.1 of this License shall terminate.
-
-5.3. In the event of termination under Sections 5.1 or 5.2 above, all
-end user license agreements (excluding distributors and resellers) which
-have been validly granted by You or Your distributors under this License
-prior to termination shall survive termination.
-
-************************************************************************
-*                                                                      *
-*  6. Disclaimer of Warranty                                           *
-*  -------------------------                                           *
-*                                                                      *
-*  Covered Software is provided under this License on an "as is"       *
-*  basis, without warranty of any kind, either expressed, implied, or  *
-*  statutory, including, without limitation, warranties that the       *
-*  Covered Software is free of defects, merchantable, fit for a        *
-*  particular purpose or non-infringing. The entire risk as to the     *
-*  quality and performance of the Covered Software is with You.        *
-*  Should any Covered Software prove defective in any respect, You     *
-*  (not any Contributor) assume the cost of any necessary servicing,   *
-*  repair, or correction. This disclaimer of warranty constitutes an   *
-*  essential part of this License. No use of any Covered Software is   *
-*  authorized under this License except under this disclaimer.         *
-*                                                                      *
-************************************************************************
-
-************************************************************************
-*                                                                      *
-*  7. Limitation of Liability                                          *
-*  --------------------------                                          *
-*                                                                      *
-*  Under no circumstances and under no legal theory, whether tort      *
-*  (including negligence), contract, or otherwise, shall any           *
-*  Contributor, or anyone who distributes Covered Software as          *
-*  permitted above, be liable to You for any direct, indirect,         *
-*  special, incidental, or consequential damages of any character      *
-*  including, without limitation, damages for lost profits, loss of    *
-*  goodwill, work stoppage, computer failure or malfunction, or any    *
-*  and all other commercial damages or losses, even if such party      *
-*  shall have been informed of the possibility of such damages. This   *
-*  limitation of liability shall not apply to liability for death or   *
-*  personal injury resulting from such party's negligence to the       *
-*  extent applicable law prohibits such limitation. Some               *
-*  jurisdictions do not allow the exclusion or limitation of           *
-*  incidental or consequential damages, so this exclusion and          *
-*  limitation may not apply to You.                                    *
-*                                                                      *
-************************************************************************
-
-8. Litigation
--------------
-
-Any litigation relating to this License may be brought only in the
-courts of a jurisdiction where the defendant maintains its principal
-place of business and such litigation shall be governed by laws of that
-jurisdiction, without reference to its conflict-of-law provisions.
-Nothing in this Section shall prevent a party's ability to bring
-cross-claims or counter-claims.
-
-9. Miscellaneous
-----------------
-
-This License represents the complete agreement concerning the subject
-matter hereof. If any provision of this License is held to be
-unenforceable, such provision shall be reformed only to the extent
-necessary to make it enforceable. Any law or regulation which provides
-that the language of a contract shall be construed against the drafter
-shall not be used to construe this License against a Contributor.
-
-10. Versions of the License
----------------------------
-
-10.1. New Versions
-
-Mozilla Foundation is the license steward. Except as provided in Section
-10.3, no one other than the license steward has the right to modify or
-publish new versions of this License. Each version will be given a
-distinguishing version number.
-
-10.2. Effect of New Versions
-
-You may distribute the Covered Software under the terms of the version
-of the License under which You originally received the Covered Software,
-or under the terms of any subsequent version published by the license
-steward.
-
-10.3. Modified Versions
-
-If you create software not governed by this License, and you want to
-create a new license for such software, you may create and use a
-modified version of this License if you rename the license and remove
-any references to the name of the license steward (except to note that
-such modified license differs from this License).
-
-10.4. Distributing Source Code Form that is Incompatible With Secondary
-Licenses
-
-If You choose to distribute Source Code Form that is Incompatible With
-Secondary Licenses under the terms of this version of the License, the
-notice described in Exhibit B of this License must be attached.
-
-Exhibit A - Source Code Form License Notice
--------------------------------------------
-
-  This Source Code Form is subject to the terms of the Mozilla Public
-  License, v. 2.0. If a copy of the MPL was not distributed with this
-  file, You can obtain one at http://mozilla.org/MPL/2.0/.
-
-If it is not possible or desirable to put the notice in a particular
-file, then You may include the notice in a location (such as a LICENSE
-file in a relevant directory) where a recipient would be likely to look
-for such a notice.
-
-You may add additional accurate notices of copyright ownership.
-
-Exhibit B - "Incompatible With Secondary Licenses" Notice
----------------------------------------------------------
-
-  This Source Code Form is "Incompatible With Secondary Licenses", as
-  defined by the Mozilla Public License, v. 2.0.
-
-Source: https://crates.io/crates/selectors/0.38.0
 
 ------------------------------------------------------------------------------
 
@@ -12276,38 +11252,6 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-serde_spanned 0.6.9 (MIT)
-serde_spanned 1.1.3 (MIT)
-toml 1.2.3+spec-1.1.0 (MIT)
-toml_datetime 1.1.3+spec-1.1.0 (MIT)
-toml_edit 0.19.15 (MIT)
-toml_edit 0.20.2 (MIT)
-toml_edit 0.25.21+spec-1.1.0 (MIT)
-toml_parser 1.1.7+spec-1.1.0 (MIT)
-toml_writer 1.2.0+spec-1.1.0 (MIT)
-
-Copyright (c) Individual contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
 serialize-to-javascript-impl 0.1.2 (MIT)
 serialize-to-javascript 0.1.2 (MIT)
 
@@ -12332,38 +11276,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-------------------------------------------------------------------------------
-
-sha2 0.10.9 (MIT)
-
-Copyright (c) 2006-2009 Graydon Hoare
-Copyright (c) 2009-2013 Mozilla Foundation
-Copyright (c) 2016 Artyom Pavlov
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
@@ -12629,30 +11541,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-softbuffer 0.4.8 (MIT)
-
-Copyright 2022 Kirill Chibisov
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
-of the Software, and to permit persons to whom the Software is furnished to do
-so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
-THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
@@ -13006,7 +11894,7 @@ Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
 
-tao 0.37.3 (Apache-2.0)
+tao 0.38.0 (Apache-2.0)
 
 Apache License
                            Version 2.0, January 2004
@@ -13261,12 +12149,12 @@ DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-tauri-codegen 2.7.6 (MIT)
-tauri-macros 2.7.6 (MIT)
-tauri-runtime-wry 2.12.5 (MIT)
-tauri-runtime 2.12.4 (MIT)
-tauri-utils 2.10.4 (MIT)
-tauri 2.12.7 (MIT)
+tauri-codegen 2.8.1 (MIT)
+tauri-macros 2.8.1 (MIT)
+tauri-runtime-wry 2.14.0 (MIT)
+tauri-runtime 2.13.1 (MIT)
+tauri-utils 2.11.1 (MIT)
+tauri 2.13.1 (MIT)
 
 MIT License
 
@@ -13292,8 +12180,8 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-tauri-plugin-dialog 2.8.4 (MIT)
-tauri-plugin-fs 2.7.1 (MIT)
+tauri-plugin-dialog 2.9.0 (MIT)
+tauri-plugin-fs 2.8.0 (MIT)
 tauri-plugin-opener 2.7.3 (MIT)
 tauri-plugin-process 2.4.0 (MIT)
 tauri-plugin-updater 2.14.1 (MIT)
@@ -13676,7 +12564,7 @@ DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-tray-icon 0.25.1 (MIT)
+tray-icon 0.27.0 (MIT)
 
 MIT License
 
@@ -14255,7 +13143,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-webkit2gtk-sys 2.0.2 (MIT)
+webkit2gtk-sys 3.1.0 (MIT)
 
 Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com>
 
@@ -14278,7 +13166,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-webkit2gtk 2.0.2 (MIT)
+webkit2gtk 3.1.0 (MIT)
 
 Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com>
 Copyright (c) 2017-2021, The Gtk-rs Project Developers.
@@ -14593,7 +13481,6 @@ MIT License
 
 ------------------------------------------------------------------------------
 
-winnow 0.5.40 (MIT)
 winnow 1.0.5 (MIT)
 
 Permission is hereby granted, free of charge, to any person obtaining
@@ -14617,7 +13504,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-wry 0.57.4 (MIT)
+wry 0.58.2 (MIT)
 
 MIT License
 
@@ -14691,12 +13578,12 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-zbus 5.19.0 (MIT)
-zbus 6.6.0 (MIT)
-zbus_macros 5.19.0 (MIT)
-zbus_macros 6.6.0 (MIT)
+zbus 5.19.1 (MIT)
+zbus 6.9.0 (MIT)
+zbus_macros 5.19.1 (MIT)
+zbus_macros 6.9.0 (MIT)
 zbus_names 4.3.5 (MIT)
-zbus_utils 6.2.0 (MIT)
+zbus_utils 6.2.1 (MIT)
 zvariant 5.15.1 (MIT)
 zvariant_derive 5.15.1 (MIT)
 
@@ -14843,7 +13730,37 @@ freely, subject to the following restrictions:
 
 ------------------------------------------------------------------------------
 
-zruntime 0.2.4 (MIT)
+zocket 0.2.3 (MIT)
+
+Copyright (c) 2026 Zeeshan Ali Khan & zocket contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+
+zruntime 0.2.5 (MIT)
 
 Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors
 
@@ -14936,33 +13853,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@hugeicons/core-free-icons 3.3.0 (MIT)
-
-MIT License
-
-Copyright (c) Hugeicons
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@hugeicons/react 1.1.6 (MIT)
+@hugeicons/core-free-icons 4.5.1 (MIT)
+@hugeicons/react 1.1.11 (MIT)
 
 MIT License
 
@@ -14988,7 +13880,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@huggingface/jinja 0.5.8 (MIT)
+@huggingface/jinja 0.5.13 (MIT)
 
 MIT License
 
@@ -15014,7 +13906,8 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@huggingface/transformers 3.8.1 (Apache-2.0)
+@huggingface/tokenizers 0.2.0 (Apache-2.0)
+@huggingface/transformers 4.3.2 (Apache-2.0)
 @opentelemetry/api 1.10.0 (Apache-2.0)
 baseline-browser-mapping 2.11.0 (Apache-2.0)
 flatbuffers 25.9.23 (Apache-2.0)
@@ -15404,371 +14297,68 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
 
-@radix-ui/number 1.1.1 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/number authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/primitive 1.1.3 (MIT)
-@radix-ui/react-accessible-icon 1.1.7 (MIT)
-@radix-ui/react-accordion 1.2.12 (MIT)
-@radix-ui/react-alert-dialog 1.1.15 (MIT)
-@radix-ui/react-arrow 1.1.7 (MIT)
-@radix-ui/react-aspect-ratio 1.1.7 (MIT)
-@radix-ui/react-avatar 1.1.10 (MIT)
-@radix-ui/react-checkbox 1.3.3 (MIT)
-@radix-ui/react-collapsible 1.1.12 (MIT)
-@radix-ui/react-collection 1.1.7 (MIT)
-@radix-ui/react-context-menu 2.2.16 (MIT)
-@radix-ui/react-dialog 1.1.15 (MIT)
-@radix-ui/react-dismissable-layer 1.1.11 (MIT)
-@radix-ui/react-dropdown-menu 2.1.16 (MIT)
-@radix-ui/react-focus-guards 1.1.3 (MIT)
-@radix-ui/react-focus-scope 1.1.7 (MIT)
-@radix-ui/react-form 0.1.8 (MIT)
-@radix-ui/react-hover-card 1.1.15 (MIT)
-@radix-ui/react-label 2.1.7 (MIT)
-@radix-ui/react-menu 2.1.16 (MIT)
-@radix-ui/react-menubar 1.1.16 (MIT)
-@radix-ui/react-navigation-menu 1.2.14 (MIT)
-@radix-ui/react-one-time-password-field 0.1.8 (MIT)
-@radix-ui/react-password-toggle-field 0.1.3 (MIT)
-@radix-ui/react-popover 1.1.15 (MIT)
-@radix-ui/react-popper 1.2.8 (MIT)
-@radix-ui/react-portal 1.1.9 (MIT)
-@radix-ui/react-presence 1.1.5 (MIT)
-@radix-ui/react-primitive 2.1.3 (MIT)
-@radix-ui/react-progress 1.1.7 (MIT)
-@radix-ui/react-radio-group 1.3.8 (MIT)
-@radix-ui/react-roving-focus 1.1.11 (MIT)
-@radix-ui/react-scroll-area 1.2.10 (MIT)
-@radix-ui/react-select 2.2.6 (MIT)
-@radix-ui/react-separator 1.1.7 (MIT)
-@radix-ui/react-slider 1.3.6 (MIT)
-@radix-ui/react-slot 1.2.3 (MIT)
-@radix-ui/react-switch 1.2.6 (MIT)
-@radix-ui/react-tabs 1.1.13 (MIT)
-@radix-ui/react-toast 1.2.15 (MIT)
-@radix-ui/react-toggle-group 1.1.11 (MIT)
-@radix-ui/react-toggle 1.1.10 (MIT)
-@radix-ui/react-toolbar 1.1.11 (MIT)
-@radix-ui/react-tooltip 1.2.8 (MIT)
-@radix-ui/react-use-controllable-state 1.2.2 (MIT)
-@radix-ui/react-use-effect-event 0.0.2 (MIT)
-@radix-ui/react-use-is-hydrated 0.1.0 (MIT)
-@radix-ui/react-visually-hidden 1.2.3 (MIT)
-radix-ui 1.4.3 (MIT)
+@radix-ui/react-accessible-icon 1.2.5 (MIT)
+@radix-ui/react-accordion 1.3.6 (MIT)
+@radix-ui/react-alert-dialog 1.2.6 (MIT)
+@radix-ui/react-arrow 1.1.21 (MIT)
+@radix-ui/react-aspect-ratio 1.2.4 (MIT)
+@radix-ui/react-avatar 1.3.5 (MIT)
+@radix-ui/react-checkbox 1.4.6 (MIT)
+@radix-ui/react-collapsible 1.2.6 (MIT)
+@radix-ui/react-collection 1.2.4 (MIT)
+@radix-ui/react-compose-refs 1.1.7 (MIT)
+@radix-ui/react-context-menu 2.5.1 (MIT)
+@radix-ui/react-context 1.3.2 (MIT)
+@radix-ui/react-dialog 1.3.6 (MIT)
+@radix-ui/react-direction 1.2.2 (MIT)
+@radix-ui/react-dismissable-layer 1.2.5 (MIT)
+@radix-ui/react-dropdown-menu 2.3.1 (MIT)
+@radix-ui/react-focus-guards 1.2.2 (MIT)
+@radix-ui/react-focus-scope 1.3.5 (MIT)
+@radix-ui/react-form 0.3.5 (MIT)
+@radix-ui/react-hover-card 1.3.1 (MIT)
+@radix-ui/react-id 1.1.7 (MIT)
+@radix-ui/react-label 2.1.21 (MIT)
+@radix-ui/react-menu 2.3.1 (MIT)
+@radix-ui/react-menubar 1.3.1 (MIT)
+@radix-ui/react-navigation-menu 1.4.6 (MIT)
+@radix-ui/react-one-time-password-field 0.2.6 (MIT)
+@radix-ui/react-password-toggle-field 0.2.6 (MIT)
+@radix-ui/react-popover 1.4.1 (MIT)
+@radix-ui/react-popper 1.5.1 (MIT)
+@radix-ui/react-portal 1.3.1 (MIT)
+@radix-ui/react-presence 1.1.15 (MIT)
+@radix-ui/react-primitive 2.2.4 (MIT)
+@radix-ui/react-progress 1.2.5 (MIT)
+@radix-ui/react-radio-group 1.5.6 (MIT)
+@radix-ui/react-roving-focus 1.2.6 (MIT)
+@radix-ui/react-scroll-area 1.4.5 (MIT)
+@radix-ui/react-select 2.5.1 (MIT)
+@radix-ui/react-separator 1.2.4 (MIT)
+@radix-ui/react-slider 1.7.1 (MIT)
+@radix-ui/react-slot 1.5.4 (MIT)
+@radix-ui/react-switch 1.4.6 (MIT)
+@radix-ui/react-tabs 1.2.6 (MIT)
+@radix-ui/react-toast 1.3.6 (MIT)
+@radix-ui/react-toggle-group 1.2.6 (MIT)
+@radix-ui/react-toggle 1.2.5 (MIT)
+@radix-ui/react-toolbar 1.2.6 (MIT)
+@radix-ui/react-tooltip 1.5.1 (MIT)
+@radix-ui/react-use-callback-ref 1.1.7 (MIT)
+@radix-ui/react-use-controllable-state 1.3.4 (MIT)
+@radix-ui/react-use-effect-event 0.0.7 (MIT)
+@radix-ui/react-use-escape-keydown 1.1.8 (MIT)
+@radix-ui/react-use-is-hydrated 0.1.5 (MIT)
+@radix-ui/react-use-layout-effect 1.1.6 (MIT)
+@radix-ui/react-use-previous 1.1.6 (MIT)
+@radix-ui/react-use-size 1.1.8 (MIT)
+@radix-ui/react-visually-hidden 1.2.17 (MIT)
+@radix-ui/utils 0.0.6 (MIT)
+radix-ui 1.9.1 (MIT)
 
 MIT License
 
 Copyright (c) 2022 WorkOS
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/react-compose-refs 1.1.2 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/react-compose-refs authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/react-context 1.1.2 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/react-context authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/react-direction 1.1.1 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/react-direction authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/react-id 1.1.1 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/react-id authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/react-use-callback-ref 1.1.1 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/react-use-callback-ref authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/react-use-escape-keydown 1.1.1 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/react-use-escape-keydown authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/react-use-layout-effect 1.1.1 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/react-use-layout-effect authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/react-use-previous 1.1.1 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/react-use-previous authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/react-use-rect 1.1.1 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/react-use-rect authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/react-use-size 1.1.1 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/react-use-size authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
-@radix-ui/rect 1.1.1 (MIT)
-
-MIT License
-
-Copyright (c) the @radix-ui/rect authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -15817,7 +14407,7 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@sentry/browser-utils 11.12.0 (MIT)
+@sentry/browser-utils 11.29.0 (MIT)
 
 MIT License
 
@@ -15843,9 +14433,9 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@sentry/browser 11.12.0 (MIT)
-@sentry/core 11.12.0 (MIT)
-@sentry/react 11.12.0 (MIT)
+@sentry/browser 11.29.0 (MIT)
+@sentry/core 11.29.0 (MIT)
+@sentry/react 11.29.0 (MIT)
 
 MIT License
 
@@ -15871,7 +14461,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@sentry/bundler-plugins 11.12.0 (MIT)
+@sentry/bundler-plugins 11.29.0 (MIT)
 
 MIT License
 
@@ -15906,8 +14496,8 @@ Functional Source License, Version 1.1, Apache 2.0 Future License
 
 ------------------------------------------------------------------------------
 
-@sentry/cloudflare 11.12.0 (MIT)
-@sentry/replay-canvas 11.12.0 (MIT)
+@sentry/cloudflare 11.29.0 (MIT)
+@sentry/replay-canvas 11.29.0 (MIT)
 
 MIT License
 
@@ -15933,7 +14523,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@sentry/conventions 0.32.0 (MIT)
+@sentry/conventions 0.38.0 (MIT)
 
 MIT License
 
@@ -15959,9 +14549,9 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@sentry/feedback 11.12.0 (MIT)
-@sentry/opentelemetry 11.12.0 (MIT)
-@sentry/vercel-edge 11.12.0 (MIT)
+@sentry/feedback 11.29.0 (MIT)
+@sentry/opentelemetry 11.29.0 (MIT)
+@sentry/vercel-edge 11.29.0 (MIT)
 
 MIT License
 
@@ -15987,7 +14577,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@sentry/nextjs 11.12.0 (MIT)
+@sentry/nextjs 11.29.0 (MIT)
 
 MIT License
 
@@ -16022,7 +14612,7 @@ Functional Source License, Version 1.1, Apache 2.0 Future License
 
 ------------------------------------------------------------------------------
 
-@sentry/node 11.12.0 (MIT)
+@sentry/node 11.29.0 (MIT)
 
 MIT License
 
@@ -16057,7 +14647,7 @@ Functional Source License, Version 1.1, Apache 2.0 Future License
 
 ------------------------------------------------------------------------------
 
-@sentry/replay 11.12.0 (MIT)
+@sentry/replay 11.29.0 (MIT)
 
 MIT License
 
@@ -16083,8 +14673,8 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@sentry/server-runtime-injection 11.12.0 (MIT)
-@sentry/server-utils 11.12.0 (MIT)
+@sentry/server-runtime-injection 11.29.0 (MIT)
+@sentry/server-utils 11.29.0 (MIT)
 
 MIT License
 
@@ -16326,7 +14916,7 @@ limitations under the License.
 
 ------------------------------------------------------------------------------
 
-@tauri-apps/api 2.12.4 (MIT)
+@tauri-apps/api 2.13.0 (MIT)
 
 MIT License
 
@@ -16349,27 +14939,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-SPDXVersion: SPDX-2.1
-DataLicense: CC0-1.0
-PackageName: tauri
-DataFormat: SPDXRef-1
-PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
-PackageHomePage: https://tauri.app
-PackageLicenseDeclared: Apache-2.0
-PackageLicenseDeclared: MIT
-PackageCopyrightText: 2019-2025, The Tauri Programme in the Commons Conservancy
-PackageSummary: <text>Tauri is a rust project that enables developers to make secure
-and small desktop applications using a web frontend.
-                </text>
-PackageComment: <text>The package includes the following libraries; see
-Relationship information.
-                </text>
-Created: 2019-05-20T09:00:00Z
-PackageDownloadLocation: git://github.com/tauri-apps/tauri
-PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
-PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
-Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
 
@@ -16430,36 +14999,6 @@ MIT License
 
 ------------------------------------------------------------------------------
 
-aria-hidden 1.2.6 (MIT)
-react-remove-scroll 2.7.2 (MIT)
-react-style-singleton 2.2.3 (MIT)
-use-callback-ref 1.3.3 (MIT)
-use-sidecar 1.1.3 (MIT)
-
-MIT License
-
-Copyright (c) 2017 Anton Korzunov
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
 balanced-match 4.0.4 (MIT)
 
 (MIT)
@@ -16516,7 +15055,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-caniuse-lite 1.0.30001791 (CC-BY-4.0)
+caniuse-lite 1.0.30001835 (CC-BY-4.0)
 
 Attribution 4.0 International
 
@@ -17249,34 +15788,6 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-dotenv 17.4.2 (BSD-2-Clause)
-
-Copyright (c) 2015, Scott Motte
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-* Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
-
-* Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-------------------------------------------------------------------------------
-
 estree-walker 2.0.2 (MIT)
 
 Copyright (c) 2015-20 [these people](https://github.com/Rich-Harris/estree-walker/graphs/contributors)
@@ -17467,7 +15978,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-lucide-react 0.562.0 (ISC)
+lucide-react 1.94.0 (ISC)
 
 ISC License
 
@@ -18016,8 +16527,8 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-onnxruntime-common 1.22.0-dev.20250409-89f8206ba4 (MIT)
-onnxruntime-web 1.22.0-dev.20250409-89f8206ba4 (MIT)
+onnxruntime-common 1.31.0-dev.20260911-2a43ec07e (MIT)
+onnxruntime-web 1.31.0-dev.20260914-8d85527a0 (MIT)
 
 MIT License
 
@@ -18184,10 +16695,9 @@ support library is itself covered by the above license.
 
 ------------------------------------------------------------------------------
 
-react-dom 19.2.5 (MIT)
-react 19.2.5 (MIT)
-scheduler 0.27.0 (MIT)
-use-sync-external-store 1.6.0 (MIT)
+react-dom 19.3.1 (MIT)
+react 19.3.1 (MIT)
+scheduler 0.28.0 (MIT)
 
 MIT License
 
@@ -18239,6 +16749,35 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
+react-remove-scroll 2.7.2 (MIT)
+react-style-singleton 2.2.3 (MIT)
+use-callback-ref 1.3.3 (MIT)
+use-sidecar 1.1.3 (MIT)
+
+MIT License
+
+Copyright (c) 2017 Anton Korzunov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
+
 react-resizable-panels 2.1.9 (MIT)
 
 MIT License
@@ -18265,7 +16804,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-react-window 2.2.7 (MIT)
+react-window 2.5.7 (MIT)
 
 The MIT License (MIT)
 
@@ -19033,32 +17572,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
 
-stacktrace-parser 0.1.11 (MIT)
-
-MIT License
-
-Copyright (c) 2014-2019 Georg Tavonius
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-
 styled-jsx 5.1.6 (MIT)
 
 MIT License
@@ -19085,7 +17598,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-tailwind-merge 3.5.0 (MIT)
+tailwind-merge 3.7.3 (MIT)
 
 MIT License
 
@@ -19166,20 +17679,6 @@ INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
 LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
 OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
-
-------------------------------------------------------------------------------
-
-type-fest 0.7.1 (MIT)
-
-MIT License
-
-Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
@@ -19440,7 +17939,7 @@ Apache License
 
 ------------------------------------------------------------------------------
 
-zustand 5.0.12 (MIT)
+zustand 5.1.0 (MIT)
 
 MIT License
 
