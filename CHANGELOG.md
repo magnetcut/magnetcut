@@ -6,9 +6,18 @@ All notable changes to this project are documented here. The format is based on
 
 ## Unreleased
 
+## [0.1.10] - 2026-12-29
+
 ### Changed
 - Captions: what's said after a pause of several seconds is no longer missed. Transcribing takes
   somewhat longer.
+- The parts MagnetCut is built on are up to date: its window (Tauri 2.13), its graphics (wgpu 31)
+  and, on Linux, what it uses of GTK, WebKitGTK and GStreamer. Some icons are drawn slightly
+  differently.
+
+### Security
+- On Linux, the libraries MagnetCut talks to the system with (GLib's and D-Bus's) have the fixes
+  for a known problem in each.
 
 ## [0.1.9] - 2026-12-06
 
@@ -382,6 +391,7 @@ account, ads or telemetry.
   editor's place, as in a browser. It's now imported, wherever it's dropped, and nothing
   dropped on the window can replace the app.
 
+[0.1.10]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.10
 [0.1.9]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.9
 [0.1.8]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.8
 [0.1.7]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.7
