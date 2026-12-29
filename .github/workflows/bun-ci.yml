@@ -125,6 +125,92 @@ jobs:
         if: runner.os == 'macOS'
         run: bun apps/web/scripts/check-transcription.ts
 
+  # The app itself, as people use it: a script opens and reopens projects,
+  # edits, listens and exports in it, as an agent does (agent-check.ts, which
+  # probe.yml runs too, by hand, on the Mac as well). Tests and builds alone
+  # missed an update that kept projects from opening on Windows.
+  app:
+    name: app (${{ matrix.os }})
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      TURBO_TELEMETRY_DISABLED: 1
+      MAGNETCUT_AGENT_TEST_TOKEN: mc_agent-check
+      MAGNETCUT_AGENT_TEST_PORT: "47999"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev xvfb \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-plugins-bad gstreamer1.0-libav mesa-vulkan-drivers
+
+      - name: Update Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup target add wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@0d096b08b4e5a7de8c28de67e11e945404e9eefa # v0.4.0
+        with:
+          version: v0.13.1
+
+      - name: Cache Rust build artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-app-${{ hashFiles('Cargo.lock') }}
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # The editor's files embedded, as in a release; a debug build, as only
+      # that has the hooks the script needs.
+      - name: Build the app
+        run: |
+          bun run build:web
+          cargo build -p magnetcut --features tauri/custom-protocol
+
+      - name: Use it (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a ./target/debug/magnetcut &
+          export MAGNETCUT_PROGRAM="$PWD/target/debug/magnetcut"
+          bun apps/desktop/scripts/agent-check.ts "$PWD/apps/desktop/fixtures/b-frames.mp4" "$RUNNER_TEMP/agent-check.mp4" | tee agent.txt
+          grep -q '^AGENT done' agent.txt
+
+      - name: Use it (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath target\debug\magnetcut.exe -PassThru
+          $env:MAGNETCUT_PROGRAM = "$PWD\target\debug\magnetcut.exe"
+          bun apps/desktop/scripts/agent-check.ts "$PWD\apps\desktop\fixtures\b-frames.mp4" "$env:RUNNER_TEMP\agent-check.mp4" | Tee-Object agent.txt
+          Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
+          if (-not (Select-String -Path agent.txt -Pattern '^AGENT done' -Quiet)) { exit 1 }
+
   # On a push to `main`, desktop.yml runs by itself.
   desktop:
     if: github.event_name == 'pull_request'
@@ -135,7 +221,7 @@ jobs:
   passed:
     name: CI passed
     if: always() && github.event_name == 'pull_request'
-    needs: [build, desktop]
+    needs: [build, desktop, app]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

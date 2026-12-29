@@ -39,6 +39,8 @@ updates:
           - "@napi-rs/canvas"
           - class-variance-authority
           - lucide-react
+          # 16.5.3 broke opening projects on Windows: alone, it holds up no other.
+          - next
           - next-themes
           - sharp
     ignore:
