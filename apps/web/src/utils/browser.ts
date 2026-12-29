@@ -36,13 +36,9 @@ export function isTypableDOMElement({
 }): boolean {
 	if (element.isContentEditable) return true;
 
-	if (element.tagName === "INPUT") {
-		return !(element as HTMLInputElement).disabled;
-	}
-
-	if (element.tagName === "TEXTAREA") {
-		return !(element as HTMLTextAreaElement).disabled;
-	}
-
-	return false;
+	return (
+		(element instanceof HTMLInputElement ||
+			element instanceof HTMLTextAreaElement) &&
+		!element.disabled
+	);
 }

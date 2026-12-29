@@ -1,6 +1,4 @@
-import {
-	STICKER_CATEGORIES,
-} from "@/stickers/categories";
+import { isStickerCategory, STICKER_CATEGORIES } from "@/stickers/categories";
 import { STICKER_INTRINSIC_SIZE_FALLBACK } from "@/stickers/intrinsic-size";
 import type { StickerCategory } from "@/stickers/types";
 import { stickersRegistry } from "./registry";
@@ -193,10 +191,11 @@ export async function searchAll({
 		if (result.items.length === 0) {
 			continue;
 		}
-		const category = provider.id as StickerCategory;
 		sections.push({
-			id: category,
-			title: STICKER_CATEGORIES[category] ?? provider.id,
+			id: provider.id,
+			title: isStickerCategory(provider.id)
+				? STICKER_CATEGORIES[provider.id]
+				: provider.id,
 			items: result.items,
 			hasMore: result.hasMore,
 			layout: "grid",
@@ -261,11 +260,11 @@ export async function browseAll({
 				return null;
 			}
 
-			const category = provider.id as StickerCategory;
+			const category = isStickerCategory(provider.id) ? provider.id : undefined;
 		return {
 			...firstSection,
-			id: category,
-			title: STICKER_CATEGORIES[category] ?? firstSection.title,
+			id: provider.id,
+			title: category ? STICKER_CATEGORIES[category] : firstSection.title,
 			layout: "row" as const,
 			action: {
 				type: "see-all" as const,

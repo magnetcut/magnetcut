@@ -1,4 +1,4 @@
-import type { ParamDefinition } from "@/params";
+import type { ParamDefinition, ParamValues } from "@/params";
 
 export type GraphicStrokeAlign = "inside" | "center" | "outside";
 
@@ -14,3 +14,14 @@ export const STROKE_ALIGN_PARAM: ParamDefinition<"strokeAlign"> = {
 		{ value: "outside", label: "Outside" },
 	],
 };
+
+export function readStrokeAlign({
+	params,
+}: {
+	params: ParamValues;
+}): GraphicStrokeAlign {
+	const { strokeAlign } = params;
+	return strokeAlign === "inside" || strokeAlign === "outside"
+		? strokeAlign
+		: "center";
+}

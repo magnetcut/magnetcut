@@ -1,6 +1,12 @@
 import { converter, formatHex, formatHex8, parse, type Rgb } from "culori";
 
-export type ColorFormat = "hex" | "rgb" | "hsl" | "hsv";
+const COLOR_FORMATS = ["hex", "rgb", "hsl", "hsv"] as const;
+
+export type ColorFormat = (typeof COLOR_FORMATS)[number];
+
+export function isColorFormat(value: string): value is ColorFormat {
+	return COLOR_FORMATS.some((format) => format === value);
+}
 
 const toRgb = converter("rgb");
 const toHsv = converter("hsv");

@@ -67,7 +67,7 @@ export class UpdateClipEffectParamsCommand extends Command {
 			elementPredicate: isVisualElement,
 			update: (element) => {
 				return updateEffectParamsOnElement({
-					element: element as VisualElement,
+					element,
 					effectId: this.effectId,
 					params: this.params,
 				});

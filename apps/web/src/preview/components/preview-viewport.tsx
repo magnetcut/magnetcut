@@ -218,6 +218,10 @@ export function usePreviewViewportState({
 		x: canvasWidth / 2,
 		y: canvasHeight / 2,
 	}));
+	const [shownCanvas, setShownCanvas] = useState({
+		width: canvasWidth,
+		height: canvasHeight,
+	});
 	const [isPanning, setIsPanning] = useState(false);
 	const panSessionRef = useRef<PanSession | null>(null);
 	const centerRef = useCommittedRef(center);
@@ -464,28 +468,35 @@ export function usePreviewViewportState({
 	);
 
 	useEffect(() => {
-		setZoomState(1);
-		setCenter({
-			x: canvasWidth / 2,
-			y: canvasHeight / 2,
-		});
 		panSessionRef.current = null;
-		setIsPanning(false);
 	}, [canvasHeight, canvasWidth]);
 
-	useEffect(() => {
-		setCenter((previousCenter) =>
-			clampViewportCenter({
-				canvasHeight,
-				canvasWidth,
-				centerX: previousCenter.x,
-				centerY: previousCenter.y,
-				scale: viewportScale,
-				viewportHeight,
-				viewportWidth,
-			}),
-		);
-	}, [canvasHeight, canvasWidth, viewportHeight, viewportScale, viewportWidth]);
+	// Set while rendering, so the old place isn't drawn first: another canvas
+	// starts over, and another view of the same one keeps within it.
+	if (
+		shownCanvas.width !== canvasWidth ||
+		shownCanvas.height !== canvasHeight
+	) {
+		setShownCanvas({ width: canvasWidth, height: canvasHeight });
+		fitToScreen();
+		setIsPanning(false);
+	} else {
+		const clampedCenter = clampViewportCenter({
+			canvasHeight,
+			canvasWidth,
+			centerX: center.x,
+			centerY: center.y,
+			scale: viewportScale,
+			viewportHeight,
+			viewportWidth,
+		});
+		if (
+			!Object.is(clampedCenter.x, center.x) ||
+			!Object.is(clampedCenter.y, center.y)
+		) {
+			setCenter(clampedCenter);
+		}
+	}
 
 	const sceneWidth = canvasWidth * viewportScale;
 	const sceneHeight = canvasHeight * viewportScale;

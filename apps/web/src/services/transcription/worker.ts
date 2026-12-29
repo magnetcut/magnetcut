@@ -88,6 +88,7 @@ async function handleInit({ modelId }: { modelId: string }) {
 	fileBytes.clear();
 
 	try {
+		// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- what this task makes: worked out from its name, the type is too complex for TypeScript.
 		transcriber = (await pipeline("automatic-speech-recognition", modelId, {
 			dtype: "q4",
 			device: "auto",

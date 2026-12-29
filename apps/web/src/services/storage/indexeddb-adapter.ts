@@ -26,8 +26,8 @@ export class IndexedDBAdapter<T> implements StorageAdapter<T> {
 			request.onerror = () => reject(request.error);
 			request.onsuccess = () => resolve(request.result);
 
-			request.onupgradeneeded = (event) => {
-				const db = (event.target as IDBOpenDBRequest).result;
+			request.onupgradeneeded = () => {
+				const db = request.result;
 				if (!db.objectStoreNames.contains(this.storeName)) {
 					db.createObjectStore(this.storeName, { keyPath: "id" });
 				}
@@ -85,6 +85,7 @@ export class IndexedDBAdapter<T> implements StorageAdapter<T> {
 		return new Promise((resolve, reject) => {
 			const request = store.getAllKeys();
 			request.onerror = () => reject(request.error);
+			// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- set() takes only strings as keys.
 			request.onsuccess = () => resolve(request.result as string[]);
 		});
 	}

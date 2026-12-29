@@ -16,7 +16,7 @@ import type { VideoFileData } from "./mediabunny";
 import { renderThumbnailDataUrl } from "./thumbnail";
 import { isLinux } from "@/utils/platform";
 
-export interface ProcessedMediaAsset extends Omit<MediaAsset, "id"> {}
+export type ProcessedMediaAsset = Omit<MediaAsset, "id">;
 
 const getUnsupportedVideoDescription = ({
 	codec,
@@ -237,7 +237,7 @@ const getMediaDuration = ({ file }: { file: MediaFile }): Promise<number> => {
 	return new Promise((resolve, reject) => {
 		const element = document.createElement(
 			file.type.startsWith("video/") ? "video" : "audio",
-		) as HTMLVideoElement;
+		);
 		const objectUrl = URL.createObjectURL(file);
 
 		element.addEventListener("loadedmetadata", () => {

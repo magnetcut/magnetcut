@@ -131,7 +131,7 @@ function NumberField({
 	onMouseDown,
 	onReset,
 	isDefault = false,
-	ref,
+	ref: _ref,
 	...props
 }: NumberFieldProps & { ref?: React.Ref<HTMLInputElement> }) {
 	const iconRef = useRef<HTMLButtonElement>(null);
@@ -144,11 +144,7 @@ function NumberField({
 	const ghostValue = Array.isArray(value) ? value.join(", ") : String(value ?? "");
 
 	useLayoutEffect(() => {
-		if (!suffix) {
-			setSuffixLeft(0);
-			return;
-		}
-		if (!ghostRef.current || !inputRef.current) return;
+		if (!suffix || !ghostRef.current || !inputRef.current) return;
 		if (ghostRef.current.textContent !== ghostValue) {
 			ghostRef.current.textContent = ghostValue;
 		}

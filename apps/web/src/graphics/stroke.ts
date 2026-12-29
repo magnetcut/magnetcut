@@ -4,20 +4,20 @@ type GraphicRenderContext =
 	| CanvasRenderingContext2D
 	| OffscreenCanvasRenderingContext2D;
 
-function createTempCanvas({
+function createTempContext({
 	width,
 	height,
 }: {
 	width: number;
 	height: number;
-}): OffscreenCanvas | HTMLCanvasElement {
+}): GraphicRenderContext | null {
 	try {
-		return new OffscreenCanvas(width, height);
+		return new OffscreenCanvas(width, height).getContext("2d");
 	} catch {
 		const canvas = document.createElement("canvas");
 		canvas.width = width;
 		canvas.height = height;
-		return canvas;
+		return canvas.getContext("2d");
 	}
 }
 
@@ -68,11 +68,10 @@ export function applyAlignedStroke({
 	}
 
 	if (strokeAlign === "outside") {
-		const strokeCanvas = createTempCanvas({
+		const strokeCtx = createTempContext({
 			width: ctx.canvas.width,
 			height: ctx.canvas.height,
 		});
-		const strokeCtx = strokeCanvas.getContext("2d") as GraphicRenderContext | null;
 		if (!strokeCtx) {
 			return;
 		}
@@ -89,7 +88,7 @@ export function applyAlignedStroke({
 		strokeCtx.globalCompositeOperation = "destination-out";
 		strokeCtx.fill(path);
 
-		ctx.drawImage(strokeCanvas, 0, 0);
+		ctx.drawImage(strokeCtx.canvas, 0, 0);
 		return;
 	}
 

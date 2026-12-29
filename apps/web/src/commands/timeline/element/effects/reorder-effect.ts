@@ -54,7 +54,7 @@ export class ReorderClipEffectsCommand extends Command {
 			elementPredicate: isVisualElement,
 		update: (element) => {
 			return reorderEffectsOnElement({
-				element: element as VisualElement,
+				element,
 				fromIndex: this.fromIndex,
 				toIndex: this.toIndex,
 			});

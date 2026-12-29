@@ -49,7 +49,7 @@ export class AddClipEffectCommand extends Command {
 			elementPredicate: isVisualElement,
 		update: (element) => {
 			const updated = addEffectToElement({
-				element: element as VisualElement,
+				element,
 				effectType: this.effectType,
 			});
 				const effects = updated.effects ?? [];

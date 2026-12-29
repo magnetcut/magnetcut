@@ -49,7 +49,7 @@ export class ToggleClipEffectCommand extends Command {
 			elementPredicate: isVisualElement,
 		update: (element) => {
 			return toggleEffectOnElement({
-				element: element as VisualElement,
+				element,
 				effectId: this.effectId,
 			});
 			},

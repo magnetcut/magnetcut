@@ -860,17 +860,9 @@ function ProjectMenu({
 					}
 					size="icon"
 					aria-label="Project menu"
-					onClick={(event) =>
-						handleMenuClick({
-							event: event as unknown as MouseEvent<HTMLButtonElement>,
-						})
-					}
+					onClick={(event) => handleMenuClick({ event })}
 					onMouseDown={(event) => event.stopPropagation()}
-					onKeyDown={(event) =>
-						handleMenuKeyDown({
-							event: event as unknown as KeyboardEvent<HTMLButtonElement>,
-						})
-					}
+					onKeyDown={(event) => handleMenuKeyDown({ event })}
 				>
 					<HugeiconsIcon
 						icon={MoreHorizontalIcon}

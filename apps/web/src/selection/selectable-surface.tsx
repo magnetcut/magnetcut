@@ -33,6 +33,7 @@ export function SelectableSurface({
 	const [selectionState, setSelectionState] = useState<SelectionState>(() =>
 		clearSelection(),
 	);
+	const [prunedFor, setPrunedFor] = useState(orderedIds);
 	const [highlightedId, setHighlightedId] = useState<string | null>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const itemElementsRef = useRef<Map<string, HTMLElement>>(new Map());
@@ -208,14 +209,11 @@ export function SelectableSurface({
 		[clearSelectionState],
 	);
 
-	useEffect(() => {
-		setSelectionState((state) =>
-			pruneSelection({
-				state,
-				orderedIds,
-			}),
-		);
-	}, [orderedIds]);
+	// While rendering, so what's gone from the list isn't passed on as selected.
+	if (prunedFor !== orderedIds) {
+		setPrunedFor(orderedIds);
+		setSelectionState(pruneSelection({ state: selectionState, orderedIds }));
+	}
 
 	useEffect(() => {
 		onSelectionChange?.(selectionState);
@@ -227,6 +225,7 @@ export function SelectableSurface({
 		}
 
 		// Selected as well as flashed, so it's still marked once the flash is over.
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- one step with the scroll and the timer below.
 		setSelectionState(replaceSelection({ ids: [revealId] }));
 		setHighlightedId(revealId);
 		getItemElement(revealId)?.scrollIntoView({

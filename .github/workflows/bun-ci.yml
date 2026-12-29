@@ -82,6 +82,11 @@ jobs:
         working-directory: apps/web
         run: bunx tsc --noEmit
 
+      # After the core's build, whose types some rules need. The same on every system.
+      - name: Lint
+        if: runner.os == 'Linux'
+        run: bun run lint:web --max-warnings 0
+
       - name: Run tests
         run: bun test
 

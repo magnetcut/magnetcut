@@ -47,7 +47,7 @@ export class RemoveClipEffectCommand extends Command {
 			elementPredicate: isVisualElement,
 		update: (element) => {
 			return removeEffectFromElement({
-				element: element as VisualElement,
+				element,
 				effectId: this.effectId,
 			});
 			},
