@@ -34,6 +34,10 @@ updates:
       # Patched for one version (patches/): updated by hand, with its patch.
       - dependency-name: mediabunny
         update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      # The exact version @huggingface/transformers needs: the transcription worker
+      # gives it the engine files of our copy. Updated by hand, together with it.
+      - dependency-name: "onnxruntime-*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
   # These wait for a review.
   - package-ecosystem: github-actions
     directory: /
