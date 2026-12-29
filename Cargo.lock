@@ -1906,9 +1906,9 @@ dependencies = [
 
 [[package]]
 name = "gl-transitions"
-version = "1.0.0"
+version = "2.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "98451fef8e4d4cab918d961a927fc34998dd4b631664dbf372ff01863e399667"
+checksum = "30d51408217ad1f80f6d095d7f05fd8f1875a6f2a1fadb2b6ea59c3665cf5ea4"
 
 [[package]]
 name = "gl_generator"
