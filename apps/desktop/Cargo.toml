@@ -134,7 +134,7 @@ webkit2gtk = "2.0"
 # too), for the native export there (src/render/linux/). The bindings that
 # share Tauri's glib (0.18): two glibs can't be linked.
 gstreamer = "0.21"
-gstreamer-app = "0.21"
+gstreamer-app = "0.25"
 gstreamer-video = "0.21"
 # logind's sleep inhibitor while an export runs (src/activity.rs): the
 # version Tauri's opener already uses.
