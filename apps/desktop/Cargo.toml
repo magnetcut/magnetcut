@@ -129,13 +129,13 @@ windows = { version = "0.62", features = [
 # The web view on Linux: its settings, to switch on the features the editor
 # needs (src/webkit.rs). The versions Tauri itself uses.
 [target.'cfg(target_os = "linux")'.dependencies]
-webkit2gtk = "2.0"
+webkit2gtk = "3"
 # GStreamer, the system's (LGPL, not shipped: WebKitGTK plays video with it
 # too), for the native export there (src/render/linux/). The bindings that
-# share Tauri's glib (0.18): two glibs can't be linked.
-gstreamer = "0.21"
-gstreamer-app = "0.21"
-gstreamer-video = "0.21"
+# share Tauri's glib (0.22): two glibs can't be linked.
+gstreamer = "0.25"
+gstreamer-app = "0.25"
+gstreamer-video = "0.25"
 # logind's sleep inhibitor while an export runs (src/activity.rs): the
 # version Tauri's opener already uses.
 zbus = "5"

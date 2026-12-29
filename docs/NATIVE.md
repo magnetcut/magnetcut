@@ -212,7 +212,7 @@ and give it constant quality and the encoders the web views lack.
   (`MF_MPEG4SINK_MOOV_BEFORE_MDAT`), files finished at the same time were refused. A power
   request keeps the computer awake while it exports.
 - Linux (`render/linux/`): GStreamer, the system's (LGPL, not shipped, as WebKitGTK plays video
-  with it), through the bindings that share Tauri's glib (0.21; two glibs can't be linked).
+  with it), through the bindings that share Tauri's glib (0.25; two glibs can't be linked).
   decodebin turns each source into BGRA, through VA-API's decoders where there are some; the
   film goes through appsrc to the best encoder there is (VA-API's, then x264, x265 or
   OpenH264) and an AAC one (fdk-aac, FFmpeg's, VisualOn's or FAAC), into mp4mux, with subtitle
