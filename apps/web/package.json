@@ -44,7 +44,7 @@
     "@napi-rs/canvas": "^0.1.92",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bun": "latest",
-    "@types/node": "^24.2.1",
+    "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "postcss": "^8",
