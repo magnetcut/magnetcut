@@ -113,6 +113,18 @@ jobs:
         working-directory: apps/web
         run: bun run build
 
+      # In the Mac app's own web view, which only macOS has.
+      - name: Keep the model the transcription check uses
+        if: runner.os == 'macOS'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.models
+          key: whisper-tiny-ff4177021cc4
+
+      - name: Transcribe a sentence
+        if: runner.os == 'macOS'
+        run: bun apps/web/scripts/check-transcription.ts
+
   # On a push to `main`, desktop.yml runs by itself.
   desktop:
     if: github.event_name == 'pull_request'

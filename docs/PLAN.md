@@ -29,8 +29,10 @@ Not for iOS or Android.
   Google Fonts (the font picker), Hugging Face (Whisper models, and the face and plate
   detection models, once each), and ElevenLabs and OpenAI (voices for the subtitles, with the
   user's own key; docs/VOICEOVER.md). The ONNX Runtime transformers.js runs Whisper with is
-  the app's own copy: transformers.js would fetch it from jsDelivr, so the transcription worker
-  points it at the bundled files.
+  the app's own copy: transformers.js would fetch it from jsDelivr, so it's pointed at the
+  bundled files, one engine for web views with WebGPU and one for those without
+  (`apps/web/src/services/onnx/engine.ts`). CI transcribes a sentence with both, in macOS's web
+  view (`apps/web/scripts/check-transcription.ts`).
 - **Updates, as in MyDiskIsFull.** The direct download checks
   `github.com/magnetcut/magnetcut/releases/latest/download/latest.json` once a day (Tauri's
   updater plugin, the cross-platform counterpart of Sparkle). The feed is a hint: an update

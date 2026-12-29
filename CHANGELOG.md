@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## Unreleased
 
+### Changed
+- Captions: what's said after a pause of several seconds is no longer missed. Transcribing takes
+  somewhat longer.
+
 ## [0.1.9] - 2026-12-06
 
 ### Fixed

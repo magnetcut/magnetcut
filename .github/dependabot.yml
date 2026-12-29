@@ -25,6 +25,7 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
         exclude-patterns:
+          - "@huggingface/transformers"
           - "@napi-rs/canvas"
           - class-variance-authority
           - lucide-react
@@ -34,8 +35,9 @@ updates:
       # Patched for one version (patches/): updated by hand, with its patch.
       - dependency-name: mediabunny
         update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
-      # The exact version @huggingface/transformers needs: the transcription worker
-      # gives it the engine files of our copy. Updated by hand, together with it.
+      # The exact version @huggingface/transformers needs: it's given the engine
+      # files of our copy (services/onnx/engine.ts). Updated by hand when it is,
+      # in the same PR: a test fails until both are.
       - dependency-name: "onnxruntime-*"
         update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
   # These wait for a review.

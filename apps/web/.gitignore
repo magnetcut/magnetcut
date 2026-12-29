@@ -14,3 +14,6 @@ next-env.d.ts
 *.tsbuildinfo
 # Static export
 out/
+
+# The model scripts/check-transcription.ts uses
+.models/
