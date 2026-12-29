@@ -7,7 +7,7 @@ use std::path::Path;
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_app::AppSink;
-use gstreamer_video::{VideoFrameRef, VideoInfo};
+use gstreamer_video::{VideoFrameExt, VideoFrameRef, VideoInfo};
 
 use super::frame_reader::{Frame, FrameReader, FrameSource};
 use super::frames::{Picture, Pixels};

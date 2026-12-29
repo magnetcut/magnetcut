@@ -23,7 +23,7 @@ pub fn first_element(names: &[&'static str]) -> Option<&'static str> {
 /// A pipeline, from its description.
 pub fn launch(description: &str) -> Result<gst::Pipeline, String> {
     start()?;
-    gst::parse_launch(description)
+    gst::parse::launch(description)
         .map_err(|error| error.to_string())?
         .downcast::<gst::Pipeline>()
         .map_err(|_| "not a pipeline".to_owned())
