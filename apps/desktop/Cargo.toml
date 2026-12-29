@@ -138,7 +138,7 @@ gstreamer-app = "0.21"
 gstreamer-video = "0.21"
 # logind's sleep inhibitor while an export runs (src/activity.rs): the
 # version Tauri's opener already uses.
-zbus = "5"
+zbus = "6"
 # native-tls (see above) is OpenSSL on Linux, and its soname changes with each
 # major version: a binary linked to the build machine's libssl.so.3 doesn't
 # start where there's only libssl.so.4 (Ubuntu 26.10). So OpenSSL is built
