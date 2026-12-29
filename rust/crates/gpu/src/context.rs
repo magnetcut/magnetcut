@@ -134,7 +134,7 @@ impl GpuContext {
             vertex: wgpu::VertexState {
                 module: &vertex_shader_module,
                 entry_point: Some("vertex_main"),
-                buffers: &[wgpu::VertexBufferLayout {
+                buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<[f32; 2]>() as u64,
                     step_mode: wgpu::VertexStepMode::Vertex,
                     attributes: &[wgpu::VertexAttribute {
@@ -142,7 +142,7 @@ impl GpuContext {
                         offset: 0,
                         shader_location: 0,
                     }],
-                }],
+                })],
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(wgpu::FragmentState {
@@ -271,6 +271,7 @@ impl GpuContext {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 compatible_surface,
                 force_fallback_adapter: false,
+                apply_limit_buckets: false,
             })
             .await
             .map_err(|_| GpuError::AdapterUnavailable)?;
@@ -281,6 +282,7 @@ impl GpuContext {
                 required_features: wgpu::Features::empty(),
                 required_limits: wgpu::Limits::downlevel_webgl2_defaults()
                     .using_resolution(adapter.limits()),
+                default_queue: wgpu::QueueDescriptor::default(),
                 memory_hints: wgpu::MemoryHints::Performance,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 trace: wgpu::Trace::Off,
@@ -312,6 +314,7 @@ impl GpuContext {
                 | wgpu::TextureUsages::COPY_SRC
                 | wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         })
     }
 
@@ -397,7 +400,7 @@ impl GpuContext {
             });
         self.encode_texture_blit_to_view(&mut encoder, texture, &target_view, "gpu-surface-blit");
         self.queue.submit([encoder.finish()]);
-        surface_texture.present();
+        self.queue.present(surface_texture);
         Ok(())
     }
 
@@ -434,6 +437,7 @@ impl GpuContext {
                 .first()
                 .copied()
                 .unwrap_or(wgpu::CompositeAlphaMode::Auto),
+            color_space: wgpu::SurfaceColorSpace::default(),
             view_formats: vec![],
             desired_maximum_frame_latency: 2,
         })

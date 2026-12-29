@@ -29,7 +29,7 @@ impl Turner {
                 vertex: wgpu::VertexState {
                     module: &module,
                     entry_point: Some(entry_point),
-                    buffers: &[wgpu::VertexBufferLayout {
+                    buffers: &[Some(wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<[f32; 2]>() as u64,
                         step_mode: wgpu::VertexStepMode::Vertex,
                         attributes: &[wgpu::VertexAttribute {
@@ -37,7 +37,7 @@ impl Turner {
                             offset: 0,
                             shader_location: 0,
                         }],
-                    }],
+                    })],
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                 },
                 fragment: Some(wgpu::FragmentState {
@@ -173,7 +173,7 @@ mod tests {
             .device()
             .poll(wgpu::PollType::wait_indefinitely())
             .unwrap();
-        let data = buffer.slice(..).get_mapped_range();
+        let data = buffer.slice(..).get_mapped_range().unwrap();
         (0..height)
             .map(|y| {
                 (0..width)

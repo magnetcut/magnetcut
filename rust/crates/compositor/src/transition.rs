@@ -176,7 +176,7 @@ fn alpha_pipeline(
         vertex: wgpu::VertexState {
             module: vertex_shader,
             entry_point: Some("vertex_main"),
-            buffers: &[QUAD_LAYOUT],
+            buffers: &[Some(QUAD_LAYOUT)],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         fragment: Some(wgpu::FragmentState {
@@ -350,7 +350,7 @@ impl TransitionPipeline {
                 vertex: wgpu::VertexState {
                     module: vertex_shader,
                     entry_point: Some("vertex_main"),
-                    buffers: &[QUAD_LAYOUT],
+                    buffers: &[Some(QUAD_LAYOUT)],
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                 },
                 fragment: Some(wgpu::FragmentState {
