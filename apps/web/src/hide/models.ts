@@ -1,4 +1,6 @@
-import * as ort from "onnxruntime-web";
+// The same as transformers.js uses, so the app ships one engine for both.
+import type * as Ort from "onnxruntime-web/webgpu";
+import { getOnnxEngine } from "@/services/onnx/engine";
 import {
 	crop,
 	decodeYolo,
@@ -92,29 +94,34 @@ async function download({ kind }: { kind: DetectorKind }): Promise<Uint8Array> {
 	return new Uint8Array(bytes);
 }
 
-let isRuntimeSet = false;
+let runtime: Promise<typeof Ort> | null = null;
 
-function setRuntime() {
-	if (isRuntimeSet) return;
-	// In its own worker, so the editor stays responsive.
-	ort.env.wasm.proxy = true;
-	isRuntimeSet = true;
+/** ONNX Runtime, loaded when it's first needed: it can't be while the pages
+ * are pre-rendered, for the static export. */
+function loadRuntime(): Promise<typeof Ort> {
+	runtime ??= import("onnxruntime-web/webgpu").then((ort) => {
+		// In its own worker, so the editor stays responsive.
+		ort.env.wasm.proxy = true;
+		ort.env.wasm.wasmPaths = getOnnxEngine();
+		return ort;
+	});
+	return runtime;
 }
 
-const sessions = new Map<DetectorKind, Promise<ort.InferenceSession>>();
+const sessions = new Map<DetectorKind, Promise<Ort.InferenceSession>>();
 
 function session({
 	kind,
 }: {
 	kind: DetectorKind;
-}): Promise<ort.InferenceSession> {
+}): Promise<Ort.InferenceSession> {
 	const existing = sessions.get(kind);
 	if (existing) return existing;
-	setRuntime();
-	const created = download({ kind }).then((model) =>
-		ort.InferenceSession.create(model, {
-			executionProviders: ["webgpu", "wasm"],
-		}),
+	const created = Promise.all([loadRuntime(), download({ kind })]).then(
+		([ort, model]) =>
+			ort.InferenceSession.create(model, {
+				executionProviders: ["webgpu", "wasm"],
+			}),
 	);
 	// A failed load is tried again next time.
 	created.catch(() => sessions.delete(kind));
@@ -168,6 +175,7 @@ async function look({
 	frame: TrackFrame;
 }): Promise<Detection[]> {
 	const detector = DETECTORS[kind];
+	const ort = await loadRuntime();
 	const model = await session({ kind });
 	const box = letterbox({
 		rgba: frame.rgba,
