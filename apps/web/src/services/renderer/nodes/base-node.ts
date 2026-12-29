@@ -9,6 +9,7 @@ export class BaseNode<
 	resolved: Resolved | null = null;
 
 	constructor(params?: Params) {
+		// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only nodes that need no params leave them out.
 		this.params = params ?? ({} as Params);
 	}
 

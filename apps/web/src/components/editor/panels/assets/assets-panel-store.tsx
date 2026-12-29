@@ -10,7 +10,6 @@ import {
 	TextIcon,
 	AspectRatioIcon,
 	SlidersHorizontalIcon,
-	ColorsIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { TransitionIcon } from "@/transitions/components/transition-icon";

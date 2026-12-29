@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef, useEffect, useCallback, type CSSProperties } from "react";
+import { useState, useMemo, useRef, useCallback, type CSSProperties } from "react";
 import { List, type RowComponentProps } from "react-window";
 import {
 	Popover,
@@ -60,6 +60,14 @@ export function FontPicker({
 		filteredFonts.length * ROW_HEIGHT,
 	);
 
+	const handleOpenChange = useCallback((isOpen: boolean) => {
+		setOpen(isOpen);
+		if (!isOpen) {
+			setSearch("");
+			setActiveTab("all");
+		}
+	}, []);
+
 	const handleSelect = useCallback(
 		async ({ family }: { family: string }) => {
 			if (!SYSTEM_FONTS.has(family)) {
@@ -70,23 +78,16 @@ export function FontPicker({
 				}
 			}
 			onValueChange?.(family);
-			setOpen(false);
+			handleOpenChange(false);
 		},
-		[onValueChange],
+		[handleOpenChange, onValueChange],
 	);
-
-	useEffect(() => {
-		if (!open) {
-			setSearch("");
-			setActiveTab("all");
-		}
-	}, [open]);
 
 	const activeTabLabel =
 		FONT_TABS.find((t) => t.key === activeTab)?.label.toLowerCase() ?? "";
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover open={open} onOpenChange={handleOpenChange}>
 			<PopoverTrigger
 				className={cn(
 					"border-border bg-accent flex h-7 w-full cursor-pointer items-center justify-between gap-1 rounded-md border px-2.5 text-sm whitespace-nowrap focus-visible:border-primary focus-visible:ring-0 focus:outline-hidden",

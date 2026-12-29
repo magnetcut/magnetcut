@@ -1,13 +1,8 @@
 import type {
 	AudioTrack,
-	EffectTrack,
-	GraphicTrack,
 	OverlayTrack,
 	SceneTracks,
-	TextTrack,
 	TimelineElement,
-	TimelineTrack,
-	VideoTrack,
 } from "@/timeline";
 import { generateUUID } from "@/utils/id";
 import { buildEmptyTrack } from "./track-factory";
@@ -122,6 +117,7 @@ function buildPlacedAudioTrack({
 }): AudioTrack {
 	return {
 		...buildEmptyTrack({ id, type: "audio" }),
+		// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the placement chose the track's type for them.
 		elements: elements as AudioTrack["elements"],
 	};
 }
@@ -135,26 +131,6 @@ function buildPlacedOverlayTrack({
 	type: Exclude<OverlayTrack["type"], "audio">;
 	elements: TimelineElement[];
 }): OverlayTrack {
-	switch (type) {
-		case "video":
-			return {
-				...buildEmptyTrack({ id, type: "video" }),
-				elements: elements as VideoTrack["elements"],
-			};
-		case "text":
-			return {
-				...buildEmptyTrack({ id, type: "text" }),
-				elements: elements as TextTrack["elements"],
-			};
-		case "graphic":
-			return {
-				...buildEmptyTrack({ id, type: "graphic" }),
-				elements: elements as GraphicTrack["elements"],
-			};
-		case "effect":
-			return {
-				...buildEmptyTrack({ id, type: "effect" }),
-				elements: elements as EffectTrack["elements"],
-			};
-	}
+	// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- as above.
+	return { ...buildEmptyTrack({ id, type }), elements } as OverlayTrack;
 }

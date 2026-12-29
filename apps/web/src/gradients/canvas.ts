@@ -25,8 +25,6 @@ type RadialDimensions = {
 	ry: number;
 };
 
-type PositionKeyword = "left" | "center" | "right" | "top" | "bottom";
-
 type Distance =
 	| { type: "%"; value: string }
 	| { type: "position-keyword"; value: string }
@@ -460,8 +458,8 @@ const normalizePositionKeywords = ({
 		xValue?.type === "position-keyword" &&
 		yValue?.type === "position-keyword"
 	) {
-		const xKeyword = xValue.value.toLowerCase() as PositionKeyword;
-		const yKeyword = yValue.value.toLowerCase() as PositionKeyword;
+		const xKeyword = xValue.value.toLowerCase();
+		const yKeyword = yValue.value.toLowerCase();
 		const xIsVertical = xKeyword === "top" || xKeyword === "bottom";
 		const yIsHorizontal = yKeyword === "left" || yKeyword === "right";
 
@@ -628,7 +626,7 @@ const keywordToPosition = ({
 	axisSize: number;
 	axis: "x" | "y";
 }): number => {
-	const keyword = value.toLowerCase() as PositionKeyword;
+	const keyword = value.toLowerCase();
 
 	if (keyword === "center") {
 		return axisSize / 2;

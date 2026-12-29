@@ -120,9 +120,9 @@ class WasmCompositor {
 	render(frame: FrameDescriptor) {
 		renderFrame(frame);
 		if (isRenderPerfEnabled()) {
-			recordWasmFrameProfile(
-				getLastFrameProfile() as Array<{ name: string; durationMs: number }>,
-			);
+			const profile: Array<{ name: string; durationMs: number }> =
+				getLastFrameProfile();
+			recordWasmFrameProfile(profile);
 		}
 	}
 

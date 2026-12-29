@@ -238,7 +238,9 @@ export class AudioManager {
 		for (const source of this.queuedSources) {
 			try {
 				source.stop();
-			} catch {}
+			} catch {
+				// Stopped already.
+			}
 			source.disconnect();
 		}
 		this.queuedSources.clear();
@@ -490,8 +492,8 @@ export class AudioManager {
 	}
 
 	private hasCurveRetime({ clip }: { clip: AudioClipSource }): boolean {
-		const mode = (clip.retime as { mode?: unknown } | undefined)?.mode;
-		return mode === "curve";
+		const { retime } = clip;
+		return Boolean(retime && "mode" in retime && retime.mode === "curve");
 	}
 
 	private scheduleClipGainAutomation({

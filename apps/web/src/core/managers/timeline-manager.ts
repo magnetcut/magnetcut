@@ -821,12 +821,14 @@ export class TimelineManager {
 			const existingOverlay = this.previewOverlay.get(elementId);
 			const changed = Object.entries(elementUpdates).some(([key, value]) => {
 				return !Object.is(
+					// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Object.entries gives plain strings.
 					existingOverlay?.[key as keyof TimelineElement],
 					value,
 				);
 			});
 			if (changed) {
 				changedOverlayCount += 1;
+				// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- both are changes to this element, so of its type.
 				const mergedOverlay = {
 					...existingOverlay,
 					...elementUpdates,
@@ -899,7 +901,8 @@ export class TimelineManager {
 			const nextElements = track.elements.map((element) => {
 				const overlay = this.previewOverlay.get(element.id);
 				return overlay
-					? ({ ...element, ...overlay } as TimelineElement)
+					? // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the overlay is of this element, so of its type.
+						({ ...element, ...overlay } as TimelineElement)
 					: element;
 			});
 

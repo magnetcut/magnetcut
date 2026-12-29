@@ -84,6 +84,22 @@ function updateElementInTrack<TTrack extends TimelineTrack>({
 	} as TTrack;
 }
 
+export function updateElementInSceneTracks<
+	TElement extends TimelineElement,
+>(args: {
+	tracks: SceneTracks;
+	trackId: string;
+	elementId: string;
+	update: (element: TElement) => TimelineElement;
+	elementPredicate: (element: TimelineElement) => element is TElement;
+}): SceneTracks;
+export function updateElementInSceneTracks(args: {
+	tracks: SceneTracks;
+	trackId: string;
+	elementId: string;
+	update: (element: TimelineElement) => TimelineElement;
+	elementPredicate?: (element: TimelineElement) => boolean;
+}): SceneTracks;
 export function updateElementInSceneTracks({
 	tracks,
 	trackId,

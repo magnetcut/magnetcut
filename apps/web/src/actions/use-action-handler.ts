@@ -21,9 +21,11 @@ export function useActionHandler<A extends TAction>(
 		handlerRef.current = handler;
 	}, [handler]);
 
+	// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- TActionFunc<A> is this, for each action.
 	const stableHandler = useCallback(
 		(...parameters: [TArgOfAction<A>, TInvocationTrigger?]) => {
 			(
+				// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- as above.
 				handlerRef.current as (
 					...handlerParameters: [TArgOfAction<A>, TInvocationTrigger?]
 				) => void

@@ -42,8 +42,10 @@ export function buildPasteClipboardCommand({
 	entry: ClipboardEntry;
 	context: PasteContext;
 }) {
-	const handler = clipboardHandlers[entry.type] as ClipboardHandler<
-		typeof entry.type
-	>;
-	return handler.paste({ entry: entry as never, context });
+	switch (entry.type) {
+		case "elements":
+			return clipboardHandlers.elements.paste({ entry, context });
+		case "keyframes":
+			return clipboardHandlers.keyframes.paste({ entry, context });
+	}
 }

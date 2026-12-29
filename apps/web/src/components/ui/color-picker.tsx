@@ -1,4 +1,5 @@
 import { type ComponentProps, forwardRef, useEffect, useRef, useState } from "react";
+import { useResettingState } from "@/hooks/use-resetting-state";
 import { cn } from "@/utils/ui";
 import { Input } from "./input";
 import {
@@ -24,6 +25,7 @@ import {
 	formatColorValue,
 	hexToHsv,
 	hsvToHex,
+	isColorFormat,
 	parseColorInput,
 	parseHexAlpha,
 } from "@/utils/color";
@@ -59,8 +61,11 @@ function ColorPickerContent({
 		"saturation" | "hue" | "opacity" | null
 	>(null);
 	const [internalHue, setInternalHue] = useState(0);
-	const [inputValue, setInputValue] = useState(value);
 	const [colorFormat, setColorFormat] = useState<ColorFormat>("hex");
+	const [inputValue, setInputValue] = useResettingState({
+		resetKey: `${colorFormat} ${value}`,
+		initial: () => formatColorValue({ hex: value, format: colorFormat }),
+	});
 
 	const saturationRef = useRef<HTMLButtonElement>(null);
 	const hueRef = useRef<HTMLButtonElement>(null);
@@ -76,10 +81,6 @@ function ColorPickerContent({
 	const hueDiff = Math.abs(h - internalHue);
 	const isSameHueWrapped = hueDiff < 1 || Math.abs(hueDiff - 360) < 1;
 	const displayHue = s === 0 || isSameHueWrapped ? internalHue : h;
-
-	useEffect(() => {
-		setInputValue(formatColorValue({ hex: value, format: colorFormat }));
-	}, [value, colorFormat]);
 
 	useEffect(() => {
 		const handleMouseMove = (event: MouseEvent) => {
@@ -372,9 +373,9 @@ function ColorPickerContent({
 				<div className="flex items-center gap-2">
 					<Select
 						value={colorFormat}
-						onValueChange={(selectedFormat) =>
-							setColorFormat(selectedFormat as ColorFormat)
-						}
+						onValueChange={(selectedFormat) => {
+							if (isColorFormat(selectedFormat)) setColorFormat(selectedFormat);
+						}}
 					>
 						<SelectTrigger variant="outline" className="min-w-18 max-w-18">
 							<SelectValue />
@@ -429,11 +430,10 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
 	) => {
 		const { alpha } = parseHexAlpha({ hex: value });
 
-		const [inputValue, setInputValue] = useState(value);
-
-		useEffect(() => {
-			setInputValue(value);
-		}, [value]);
+		const [inputValue, setInputValue] = useResettingState({
+			resetKey: value,
+			initial: () => value,
+		});
 
 		const commitInputValue = (raw: string) => {
 			const input = raw.replace("#", "");

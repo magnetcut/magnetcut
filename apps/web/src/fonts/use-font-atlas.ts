@@ -13,36 +13,23 @@ export function useFontAtlas({ open }: { open: boolean }) {
 	const [atlas, setAtlas] = useState<FontAtlas | null>(() =>
 		getCachedFontAtlas(),
 	);
-	const [status, setStatus] = useState<Status>(() =>
-		getCachedFontAtlas() ? "idle" : "loading",
-	);
+	const [hasFailed, setHasFailed] = useState(false);
+	const status: Status = atlas ? "idle" : hasFailed ? "error" : "loading";
+
+	const handleLoaded = useCallback((data: FontAtlas | null) => {
+		setAtlas(data);
+		setHasFailed(!data);
+	}, []);
 
 	useEffect(() => {
-		if (!open || atlas) return;
-
-		setStatus("loading");
-		loadFontAtlas().then((data) => {
-			if (data) {
-				setAtlas(data);
-				setStatus("idle");
-			} else {
-				setStatus("error");
-			}
-		});
-	}, [open, atlas]);
+		if (open && !atlas) void loadFontAtlas().then(handleLoaded);
+	}, [open, atlas, handleLoaded]);
 
 	const retry = useCallback(() => {
 		clearFontAtlasCache();
-		setStatus("loading");
-		loadFontAtlas().then((data) => {
-			if (data) {
-				setAtlas(data);
-				setStatus("idle");
-			} else {
-				setStatus("error");
-			}
-		});
-	}, []);
+		setHasFailed(false);
+		void loadFontAtlas().then(handleLoaded);
+	}, [handleLoaded]);
 
 	const fontNames = useMemo(() => {
 		if (!atlas) return [];

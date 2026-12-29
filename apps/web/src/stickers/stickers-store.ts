@@ -7,7 +7,7 @@ import {
 	searchStickers as searchStickersFromProviders,
 } from "@/stickers";
 import type { StickerBrowseResult, StickerSearchResult } from "@/stickers";
-import { STICKER_CATEGORIES } from "@/stickers/categories";
+import { isStickerCategory, STICKER_CATEGORIES } from "@/stickers/categories";
 import type { StickerCategory } from "@/stickers/types";
 import { registerDefaultStickerProviders } from "@/stickers/providers";
 import { stickersRegistry } from "@/stickers/registry";
@@ -211,6 +211,7 @@ export const useStickersStore = create<StickersStore>()(
 					persistedState !== null &&
 					"selectedCategory" in persistedState
 				) {
+					// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- what earlier versions stored.
 					const typedState = persistedState as {
 						selectedCategory?: string;
 						recentStickers?: string[];
@@ -218,10 +219,7 @@ export const useStickersStore = create<StickersStore>()(
 					const category = typedState.selectedCategory ?? "all";
 					return {
 						...typedState,
-						selectedCategory:
-							category in STICKER_CATEGORIES
-								? (category as StickerCategory)
-								: "all",
+						selectedCategory: isStickerCategory(category) ? category : "all",
 						recentStickers: sanitizeRecentStickers({
 							recentStickers: typedState.recentStickers ?? [],
 						}),

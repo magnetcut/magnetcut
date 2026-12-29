@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type MouseEvent, useState } from "react";
 import type { EditorCore } from "@/core";
+import { useResettingState } from "@/hooks/use-resetting-state";
 import { useEditor } from "@/editor/use-editor";
 import type { BookmarkDragState } from "../hooks/use-bookmark-drag";
 import { DEFAULT_TIMELINE_BOOKMARK_COLOR } from "@/timeline/components/theme";
@@ -33,6 +34,10 @@ import {
 	subMediaTime,
 	ZERO_MEDIA_TIME,
 } from "@/wasm";
+
+// Not from a popover's portal, whose events bubble through React's tree.
+const isInside = ({ currentTarget, target }: MouseEvent<HTMLElement>) =>
+	target instanceof Node && currentTarget.contains(target);
 
 const MIN_BOOKMARK_WIDTH_PX = 2;
 const BOOKMARK_MARKER_WIDTH_PX = 12;
@@ -96,11 +101,11 @@ export function TimelineBookmarksRow({
 				type="button"
 				onWheel={handleWheel}
 				onClick={(event) => {
-					if (!event.currentTarget.contains(event.target as Node)) return;
+					if (!isInside(event)) return;
 					handleTimelineContentClick(event);
 				}}
 				onMouseDown={(event) => {
-					if (!event.currentTarget.contains(event.target as Node)) return;
+					if (!isInside(event)) return;
 					handleRulerMouseDown(event);
 					handleRulerTrackingMouseDown(event);
 				}}
@@ -298,19 +303,11 @@ function BookmarkPopoverContent({
 	onPopoverClose: () => void;
 }) {
 	const editor = useEditor();
-	const [draftColorHex, setDraftColorHex] = useState(
-		(bookmark.color ?? DEFAULT_TIMELINE_BOOKMARK_COLOR)
-			.replace("#", "")
-			.toUpperCase(),
-	);
-
-	useEffect(() => {
-		setDraftColorHex(
-			(bookmark.color ?? DEFAULT_TIMELINE_BOOKMARK_COLOR)
-				.replace("#", "")
-				.toUpperCase(),
-		);
-	}, [bookmark.color]);
+	const color = bookmark.color ?? DEFAULT_TIMELINE_BOOKMARK_COLOR;
+	const [draftColorHex, setDraftColorHex] = useResettingState({
+		resetKey: color,
+		initial: () => color.replace("#", "").toUpperCase(),
+	});
 
 	const handleRemove = () => {
 		editor.scenes.removeBookmark({ time });

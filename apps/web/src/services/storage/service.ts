@@ -40,7 +40,7 @@ function normalizeBookmarks({ raw }: { raw: unknown }): Bookmark[] {
 			if (typeof item === "number") {
 				return { time: roundMediaTime({ time: item }) };
 			}
-			const obj = item as Record<string, unknown>;
+			const obj: Record<string, unknown> | null = item;
 			if (
 				typeof obj !== "object" ||
 				obj === null ||
@@ -329,6 +329,7 @@ class StorageService {
 					time:
 						serializedProject.metadata.duration ??
 						getProjectDurationFromScenes({
+							// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- stored scenes differ only in their dates, not read here.
 							scenes: (serializedProject.scenes ?? []) as unknown as TScene[],
 						}),
 				}),

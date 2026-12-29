@@ -168,6 +168,7 @@ export function applyElementUpdate({
 	patch: Partial<TimelineElement>;
 	context: ElementUpdateContext;
 }): TimelineElement {
+	// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- a patch is of its element, so of its type.
 	let nextElement = {
 		...element,
 		...patch,
