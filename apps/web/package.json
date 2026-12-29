@@ -41,7 +41,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@napi-rs/canvas": "^0.1.92",
+    "@napi-rs/canvas": "^1.2.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bun": "latest",
     "@types/node": "^24.2.1",
