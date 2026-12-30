@@ -176,7 +176,11 @@ and give it constant quality and the encoders the web views lack.
   inhibitor (as `systemd-inhibit` holds), where there's logind.
 - An export that stops moving is ended. On GitHub's virtual Macs, a few exports in some hundreds
   never finished: the app waited for the next frame while the page was idle, waiting for an
-  answer, or blocked inside WebKit. Never seen on a real Mac, and the cause isn't known. So:
+  answer, or blocked inside WebKit. All were with the window hidden (`--hidden`), where WebKit
+  suspends a page that's idle for some seconds: measured on macOS 27.3 with a web view in a
+  window never shown, its timers stop and an answer sent to it isn't received until something
+  else wakes it. `backgroundThrottling` is `disabled` in `tauri.conf.json` for that (macOS 14
+  and later): the likely cause, not proven to be the only one. So, whatever the cause:
   - while a call isn't answered, the editor asks where the export has got every 15 s, and fails
     it if there's nothing being done, twice in a row (`NativeExportSession`);
   - any export, on either road, that gets nothing done for 15 minutes fails, and one that's
@@ -305,7 +309,7 @@ and give it constant quality and the encoders the web views lack.
 - Speed measured in the app is unreliable while its window is hidden: a release build ran
   slower than a debug one behind other windows. WebKit throttles a hidden page, and App Nap a
   hidden app; the activity above answers App Nap, and `backgroundThrottling` in the window's
-  settings may be needed for WebKit. To measure with the window in front.
+  settings (section 4) WebKit's suspending the page. To measure with the window in front.
 
 ## Done
 - Phase 1 but for Relink and drops on Windows and Linux. Checked in the app on macOS (a test
