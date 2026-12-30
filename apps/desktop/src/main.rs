@@ -65,6 +65,8 @@ macro_rules! commands {
             render::native_export_texture,
             render::native_export_frame,
             render::native_export_audio,
+            render::native_export_state,
+            render::native_export_alive,
             render::native_export_finish,
             render::native_export_cancel,
             render::native_export_priority,

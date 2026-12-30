@@ -5,6 +5,7 @@ import type { FrameDescriptor } from "@/services/renderer/compositor/types";
 import type { ExportFormat } from "./index";
 import { useExportPriorityStore } from "./priority";
 import type { ExportCrop, ExportVideoCodec } from "./settings";
+import { STUCK_ERROR, type ExportPulse } from "./watch";
 
 // The desktop app's native export (apps/desktop/src/render/, docs/NATIVE.md):
 // the system decodes and encodes (AVFoundation on macOS, Media Foundation on
@@ -137,31 +138,140 @@ export function subscribeNativeExports(listener: () => void): () => void {
 	};
 }
 
-/** One export, made by the desktop app; each call waits while it's behind. */
+/** Where the app has got with an export (`native_export_state`). */
+interface NativeExportState {
+	/** It has done all it was asked: it waits for the editor. */
+	isIdle: boolean;
+	/** How much it's done, which only grows. */
+	handled: number;
+	/** How it ended, once it has. */
+	ended: { error: string | null } | null;
+}
+
+/** How often, in milliseconds, the app is asked about a call it hasn't
+ * answered, and told that the editor is alive. */
+export interface NativeExportTiming {
+	ask: number;
+	alive: number;
+}
+
+const TIMING: NativeExportTiming = { ask: 15_000, alive: 10_000 };
+
+// How long the app has to stop an export, before the editor goes on.
+const CANCEL_MS = 10_000;
+
+/**
+ * One export, made by the desktop app; each call waits while it's behind.
+ *
+ * An answer can get lost on its way, very rarely: the app would wait for the
+ * next frame, and the editor for the answer, for ever. So while a call isn't
+ * answered, the app is asked where it's got: if it has nothing to do, twice
+ * in a row, there's no answer to come, and the call fails. The other way
+ * round, the app hears regularly that the editor is alive, and says it
+ * itself when it isn't (apps/desktop/src/render/watch.rs).
+ */
 export class NativeExportSession {
 	private isOpen = true;
+	private readonly alive: ReturnType<typeof setInterval>;
 
-	private constructor(private readonly id: number) {
+	private readonly id: number;
+	private readonly pulse?: ExportPulse;
+	private readonly timing: NativeExportTiming;
+
+	private constructor({
+		id,
+		pulse,
+		timing,
+	}: {
+		id: number;
+		pulse?: ExportPulse;
+		timing: NativeExportTiming;
+	}) {
+		this.id = id;
+		this.pulse = pulse;
+		this.timing = timing;
 		changeRunning({ by: 1 });
+		this.alive = setInterval(() => {
+			invoke("native_export_alive", { session: id }).catch(() => {});
+		}, timing.alive);
 	}
 
 	static async start({
 		options,
+		pulse,
+		timing = TIMING,
 	}: {
 		options: NativeExportOptions;
+		/** Told as the export moves. */
+		pulse?: ExportPulse;
+		timing?: NativeExportTiming;
 	}): Promise<NativeExportSession> {
 		const { priority } = useExportPriorityStore.getState();
 		const id = await invoke<number>("native_export_start", {
 			options: { ...options, priority },
 		});
-		return new NativeExportSession(id);
+		const session = new NativeExportSession({ id, pulse, timing });
+		pulse?.onGivenUp(() => session.cancel());
+		return session;
 	}
 
 	/** Once it's finished or stopped. */
 	private close() {
 		if (!this.isOpen) return;
 		this.isOpen = false;
+		clearInterval(this.alive);
 		changeRunning({ by: -1 });
+	}
+
+	/** The app's answer to `call`; or that there's none to come, thrown. */
+	private answered({
+		call,
+		isFinish = false,
+	}: {
+		call: Promise<unknown>;
+		isFinish?: boolean;
+	}): Promise<void> {
+		return new Promise((resolve, reject) => {
+			let previous: NativeExportState | null = null;
+			let asking = 0;
+			const settle = (end: () => void) => {
+				clearInterval(timer);
+				end();
+			};
+			const hear = (state: NativeExportState) => {
+				asking = 0;
+				const isSame =
+					previous?.handled === state.handled &&
+					previous.isIdle === state.isIdle &&
+					!!previous.ended === !!state.ended;
+				previous = state;
+				if (!isSame) this.pulse?.step();
+				if (!isSame || !(state.isIdle || state.ended)) return;
+				const isMade = isFinish && state.ended?.error === null;
+				settle(() => {
+					if (isMade) resolve();
+					else reject(new Error(state.ended?.error ?? STUCK_ERROR));
+				});
+			};
+			const timer = setInterval(() => {
+				// Questions left unanswered too: nothing gets through.
+				if (asking++ >= 3) settle(() => reject(new Error(STUCK_ERROR)));
+				else if (asking === 1) {
+					invoke<NativeExportState>("native_export_state", {
+						session: this.id,
+					}).then(hear, () => {
+						asking = 0;
+					});
+				}
+			}, this.timing.ask);
+			call.then(
+				() => {
+					this.pulse?.step();
+					settle(resolve);
+				},
+				(error: unknown) => settle(() => reject(error)),
+			);
+		});
 	}
 
 	/** One of the editor's drawings: RGBA, straight alpha. */
@@ -181,13 +291,15 @@ export class NativeExportSession {
 			pixels.byteOffset,
 			pixels.byteLength,
 		);
-		await invoke("native_export_texture", bytes, {
-			headers: {
-				session: String(this.id),
-				"texture-id": id,
-				width: String(width),
-				height: String(height),
-			},
+		await this.answered({
+			call: invoke("native_export_texture", bytes, {
+				headers: {
+					session: String(this.id),
+					"texture-id": id,
+					width: String(width),
+					height: String(height),
+				},
+			}),
 		});
 	}
 
@@ -201,11 +313,13 @@ export class NativeExportSession {
 		videos: NativeVideoFrame[];
 		released: string[];
 	}) {
-		await invoke("native_export_frame", {
-			session: this.id,
-			frame,
-			videos,
-			released,
+		await this.answered({
+			call: invoke("native_export_frame", {
+				session: this.id,
+				frame,
+				videos,
+				released,
+			}),
 		});
 	}
 
@@ -219,24 +333,37 @@ export class NativeExportSession {
 			samples.byteOffset,
 			samples.byteLength,
 		);
-		await invoke("native_export_audio", bytes, {
-			headers: { session: String(this.id), last: String(isLast) },
+		await this.answered({
+			call: invoke("native_export_audio", bytes, {
+				headers: { session: String(this.id), last: String(isLast) },
+			}),
 		});
 	}
 
 	async finish() {
+		this.pulse?.finishing();
 		try {
-			await invoke("native_export_finish", { session: this.id });
+			await this.answered({
+				call: invoke("native_export_finish", { session: this.id }),
+				isFinish: true,
+			});
 		} finally {
 			this.close();
 		}
 	}
 
-	/** Stops, deleting what was written. */
+	/** Stops, deleting what was written: waited for, but not for ever. */
 	async cancel() {
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		try {
-			await invoke("native_export_cancel", { session: this.id });
+			await Promise.race([
+				invoke("native_export_cancel", { session: this.id }),
+				new Promise((resolve) => {
+					timer = setTimeout(resolve, CANCEL_MS);
+				}),
+			]);
 		} finally {
+			clearTimeout(timer);
 			this.close();
 		}
 	}

@@ -590,6 +590,7 @@ fn a_cancelled_export_leaves_no_file_and_the_one_it_was_to_replace() {
                 &receiver,
                 &ready_sender,
                 failure,
+                &super::watch::Pulse::default(),
             );
         });
         if ready.recv().unwrap().is_err() {

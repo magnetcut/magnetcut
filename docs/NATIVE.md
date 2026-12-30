@@ -174,6 +174,15 @@ and give it constant quality and the encoders the web views lack.
   (`activity.rs`): hidden behind other windows, App Nap would otherwise slow it, and idle sleep
   would stop it. On Windows a power request keeps the computer awake; on Linux, logind's
   inhibitor (as `systemd-inhibit` holds), where there's logind.
+- An export that stops moving is ended. On GitHub's virtual Macs, a few exports in some hundreds
+  never finished: the app waited for the next frame while the page was idle, waiting for an
+  answer, or blocked inside WebKit. Never seen on a real Mac, and the cause isn't known. So:
+  - while a call isn't answered, the editor asks where the export has got every 15 s, and fails
+    it if there's nothing being done, twice in a row (`NativeExportSession`);
+  - any export, on either road, that gets nothing done for 15 minutes fails, and one that's
+    cancelled and doesn't stop within 15 s is left behind (`export/watch.ts`);
+  - the app hears from the page every 10 s; after 5 minutes without a word, it asks the user
+    itself whether to quit (`render/watch.rs`), as the page can't show anything.
 - The panel offers ProRes 422 and 422 HQ in QuickTime where the native export is, its size
   reckoned from Apple's rates (147 and 220 Mbit/s at 1080p and 29.97); and Constant quality,
   1 to 100, on Apple silicon. Where the native export can't make the film, ProRes fails with

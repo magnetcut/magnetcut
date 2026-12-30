@@ -445,6 +445,7 @@ export function mixTimelineAudio({
 	duration,
 	sampleRate = EXPORT_SAMPLE_RATE,
 	loudness = null,
+	onStep,
 }: {
 	tracks: SceneTracks;
 	mediaAssets: MediaAsset[];
@@ -452,6 +453,9 @@ export function mixTimelineAudio({
 	sampleRate?: number;
 	/** The integrated loudness to bring the mix to, in LUFS: none leaves it as it is. */
 	loudness?: number | null;
+	/** Told as each window is mixed: those measured for the loudness, all of
+	 * them before the first is given, too. */
+	onStep?: () => void;
 }): AsyncGenerator<AudioBuffer, void, undefined> | null {
 	const clips = collectMixClips({ tracks, mediaAssets, sampleRate });
 	if (clips.length === 0) return null;
@@ -460,6 +464,7 @@ export function mixTimelineAudio({
 		length: Math.ceil((duration / TICKS_PER_SECOND) * sampleRate),
 		sampleRate,
 		loudness,
+		onStep,
 	});
 }
 
@@ -495,10 +500,12 @@ async function measureMix({
 	clips,
 	length,
 	sampleRate,
+	onStep,
 }: {
 	clips: MixClip[];
 	length: number;
 	sampleRate: number;
+	onStep?: () => void;
 }): Promise<number | undefined> {
 	const meter = new LoudnessMeter(sampleRate, MIX_CHANNELS);
 	try {
@@ -508,6 +515,7 @@ async function measureMix({
 					mix.getChannelData(channel),
 				),
 			);
+			onStep?.();
 		}
 		return meter.integrated;
 	} finally {
@@ -524,17 +532,19 @@ async function* masterWindows({
 	length,
 	sampleRate,
 	loudness,
+	onStep,
 }: {
 	clips: MixClip[];
 	length: number;
 	sampleRate: number;
 	loudness: number | null;
+	onStep?: () => void;
 }): AsyncGenerator<AudioBuffer, void, undefined> {
 	const gain =
 		loudness === null
 			? 1
 			: computeLoudnessGain({
-					measured: await measureMix({ clips, length, sampleRate }),
+					measured: await measureMix({ clips, length, sampleRate, onStep }),
 					target: loudness,
 				});
 	const prerollLength = Math.round(LIMITER_PREROLL_SECONDS * sampleRate);
@@ -543,6 +553,7 @@ async function* masterWindows({
 		() => new Float32Array(prerollLength),
 	);
 	for await (const mix of mixWindows({ clips, length, sampleRate })) {
+		onStep?.();
 		const heardByLimiter = new AudioBuffer({
 			numberOfChannels: MIX_CHANNELS,
 			length: prerollLength + mix.length,

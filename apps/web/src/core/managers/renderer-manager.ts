@@ -36,6 +36,7 @@ import {
 	type WebExportPlan,
 } from "@/export/plan";
 import { exportFast } from "@/export/fast/exporter";
+import { watchExport, type ExportPulse } from "@/export/watch";
 import { formatTimecode } from "magnetcut-wasm";
 import type { FileTags } from "@/project/file-tags";
 import { downloadBlob } from "@/utils/browser";
@@ -56,10 +57,15 @@ interface ExportTarget {
 
 async function openExportTarget({
 	path,
+	pulse,
 }: {
 	path?: string;
+	pulse: ExportPulse;
 }): Promise<ExportTarget | undefined> {
-	return path ? { path, file: await openExportFile({ path }) } : undefined;
+	if (!path) return undefined;
+	const file = await openExportFile({ path, onStep: pulse.step });
+	pulse.onGivenUp(() => file.discard());
+	return { path, file };
 }
 
 /**
@@ -71,12 +77,16 @@ async function finishOutput({
 	output,
 	target,
 	tags,
+	pulse,
 }: {
 	output: ExportOutput;
 	target?: ExportTarget;
 	tags?: FileTags;
+	pulse: ExportPulse;
 }): Promise<ExportResult> {
 	if (target) {
+		// Copied, from another disk: as long as that takes.
+		pulse.finishing();
 		await target.file.commit({ tags });
 		return { success: true, path: target.path };
 	}
@@ -210,12 +220,47 @@ export class RendererManager {
 		}
 	}
 
-	async exportProject({
+	/**
+	 * Makes an export, whichever way it's made, watched: one that stops moving
+	 * fails, and one that's cancelled ends, even when it can't be waited for.
+	 */
+	exportProject({
 		options,
 		onProgress,
 		onCancel,
 	}: {
 		options: ExportOptions;
+		onProgress?: ({ progress }: { progress: number }) => void;
+		onCancel?: () => boolean;
+	}): Promise<ExportResult> {
+		let isOver = false;
+		return watchExport({
+			isCancelled: () => !!onCancel?.(),
+			make: ({ pulse, isCancelled }) =>
+				this.makeExport({
+					options,
+					pulse,
+					onProgress: ({ progress }) => {
+						if (isOver) return;
+						pulse.step();
+						onProgress?.({ progress });
+					},
+					onCancel: isCancelled,
+				}),
+		}).finally(() => {
+			// One given up may move again: another's progress isn't its own.
+			isOver = true;
+		});
+	}
+
+	private async makeExport({
+		options,
+		pulse,
+		onProgress,
+		onCancel,
+	}: {
+		options: ExportOptions;
+		pulse: ExportPulse;
 		onProgress?: ({ progress }: { progress: number }) => void;
 		onCancel?: () => boolean;
 	}): Promise<ExportResult> {
@@ -244,6 +289,7 @@ export class RendererManager {
 				path,
 				muxedTags,
 				committedTags,
+				pulse,
 				onProgress,
 				onCancel,
 			});
@@ -304,6 +350,7 @@ export class RendererManager {
 				return await this.exportNatively({
 					scene,
 					plan,
+					pulse,
 					onProgress,
 					onCancel,
 				});
@@ -316,6 +363,7 @@ export class RendererManager {
 				passthrough,
 				muxedTags,
 				committedTags,
+				pulse,
 				onProgress,
 				onCancel,
 			});
@@ -371,6 +419,7 @@ export class RendererManager {
 		path,
 		muxedTags,
 		committedTags,
+		pulse,
 		onProgress,
 		onCancel,
 	}: {
@@ -379,16 +428,17 @@ export class RendererManager {
 		audio: ExportOptions["audio"];
 		path?: string;
 		/** The details the muxer writes, and those written as it's put in
-		 * place (`exportProject`). */
+		 * place (`makeExport`). */
 		muxedTags?: FileTags;
 		committedTags?: FileTags;
+		pulse: ExportPulse;
 		onProgress?: ({ progress }: { progress: number }) => void;
 		onCancel?: () => boolean;
 	}): Promise<ExportResult> {
 		try {
 			const tracks = this.editor.scenes.getActiveScene().tracks;
 			const mediaAssets = this.editor.media.getAssets();
-			const target = await openExportTarget({ path });
+			const target = await openExportTarget({ path, pulse });
 			const output = await exportFast({
 				tracks,
 				mediaAssets,
@@ -398,10 +448,16 @@ export class RendererManager {
 				file: target?.file,
 				tags: muxedTags,
 				onProgress: (progress) => onProgress?.({ progress }),
+				onStep: pulse.step,
 				isCancelled: () => !!onCancel?.(),
 			});
 			if (!output) return { success: false, cancelled: true };
-			return await finishOutput({ output, target, tags: committedTags });
+			return await finishOutput({
+				output,
+				target,
+				tags: committedTags,
+				pulse,
+			});
 		} catch (error) {
 			console.error("Fast export failed:", error);
 			return {
@@ -415,11 +471,13 @@ export class RendererManager {
 	private async exportNatively({
 		scene,
 		plan,
+		pulse,
 		onProgress,
 		onCancel,
 	}: {
 		scene: RootNode;
 		plan: NativeExportPlan;
+		pulse: ExportPulse;
 		onProgress?: ({ progress }: { progress: number }) => void;
 		onCancel?: () => boolean;
 	}): Promise<ExportResult> {
@@ -434,6 +492,7 @@ export class RendererManager {
 					mediaAssets,
 					duration,
 					loudness,
+					onStep: pulse.step,
 				})
 			: null;
 		const exporter = new NativeSceneExporter({
@@ -441,6 +500,7 @@ export class RendererManager {
 			sources,
 			audio: audio ?? undefined,
 			filters,
+			pulse,
 		});
 		exporter.on("progress", (progress) => {
 			onProgress?.({ progress });
@@ -473,6 +533,7 @@ export class RendererManager {
 		passthrough,
 		muxedTags,
 		committedTags,
+		pulse,
 		onProgress,
 		onCancel,
 	}: {
@@ -488,9 +549,10 @@ export class RendererManager {
 		/** The source's sound to copy: the exporter closes it as it finishes. */
 		passthrough: AudioPassthrough | null;
 		/** The details the muxer writes, and those written as it's put in
-		 * place (`exportProject`). */
+		 * place (`makeExport`). */
 		muxedTags?: FileTags;
 		committedTags?: FileTags;
+		pulse: ExportPulse;
 		onProgress?: ({ progress }: { progress: number }) => void;
 		onCancel?: () => boolean;
 	}): Promise<ExportResult> {
@@ -515,10 +577,13 @@ export class RendererManager {
 		// Mixed as the frames go, a window ahead.
 		const mix =
 			audio && !passthrough
-				? (mixTimelineAudio({ ...timeline, loudness: audio.loudness }) ??
-					undefined)
+				? (mixTimelineAudio({
+						...timeline,
+						loudness: audio.loudness,
+						onStep: pulse.step,
+					}) ?? undefined)
 				: undefined;
-		const target = await openExportTarget({ path });
+		const target = await openExportTarget({ path, pulse });
 		const exporter = new SceneExporter({
 			...plan.settings,
 			// Refused above where there's none.
@@ -557,7 +622,12 @@ export class RendererManager {
 				return { success: false, error: "Export failed to produce buffer" };
 			}
 
-			return await finishOutput({ output, target, tags: committedTags });
+			return await finishOutput({
+				output,
+				target,
+				tags: committedTags,
+				pulse,
+			});
 		} finally {
 			clearInterval(cancelInterval);
 		}
