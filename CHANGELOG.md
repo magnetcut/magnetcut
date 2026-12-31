@@ -6,13 +6,16 @@ All notable changes to this project are documented here. The format is based on
 
 ## Unreleased
 
+## [0.1.11] - 2026-12-31
+
 ### Fixed
+- On a Mac, a long export goes on with MagnetCut minimised, hidden or behind other windows. macOS
+  put it to sleep after about eight minutes there, and the export could wait until the window
+  was in front again.
 - An export that gets stuck says so, rather than waiting for ever: it ends with an error, usually
   within a minute, and leaves no file behind. If it's MagnetCut's window that has stopped
   answering, a message offers to quit.
 - Cancel ends a stuck export too.
-- On a Mac, a long export goes on behind other windows, or with MagnetCut minimised or hidden:
-  macOS put its page to sleep after about eight minutes there, and the export could stop.
 
 ## [0.1.10] - 2026-12-29
 
@@ -399,6 +402,7 @@ account, ads or telemetry.
   editor's place, as in a browser. It's now imported, wherever it's dropped, and nothing
   dropped on the window can replace the app.
 
+[0.1.11]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.11
 [0.1.10]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.10
 [0.1.9]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.9
 [0.1.8]: https://github.com/magnetcut/magnetcut/releases/tag/v0.1.8
