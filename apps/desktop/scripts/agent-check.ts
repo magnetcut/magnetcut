@@ -4,7 +4,8 @@
 // made, a film imported onto its timeline, the summary read, a sheet of
 // frames looked at, and the film exported, with its progress.
 // bun apps/desktop/scripts/agent-check.ts <film> <export.mp4>
-import { existsSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { deflateSync } from "node:zlib";
 
 const [film, output] = process.argv.slice(2);
@@ -193,6 +194,29 @@ if (!(again instanceof Error) || !/already/.test(again.message)) {
 	throw new Error("an export wrote over a file without being told to");
 }
 report({ step: "no overwrite", detail: again.message });
+
+// An answer lost on its way to the editor, by a file's name
+// (`loses_an_answer`, apps/desktop/src/render/mod.rs): the export fails, saying so,
+// leaves no file, and the next one is made.
+const lost = output.replace(/\.mp4$/, "-lost-answer.mp4");
+const lostAt = Date.now();
+const stuck = await tool({ name: "export", args: { path: lost, destination: "anything" } }).catch(
+	(error: Error) => error,
+);
+if (!(stuck instanceof Error) || !/got stuck/.test(stuck.message)) {
+	throw new Error(
+		`an export whose answer was lost: ${stuck instanceof Error ? stuck.message : stuck.text}`,
+	);
+}
+const left = readdirSync(dirname(lost)).filter((name) => name.includes("-lost-answer"));
+if (left.length > 0) throw new Error(`the export given up left ${left.join(", ")}`);
+const next = output.replace(/\.mp4$/, "-next.mp4");
+await tool({ name: "export", args: { path: next, destination: "anything" } });
+if (!existsSync(next) || statSync(next).size === 0) throw new Error(`no film at ${next}`);
+report({
+	step: "lost answer",
+	detail: `${stuck.message} (${Math.round((Date.now() - lostAt) / 1000)} s, the next one's too)`,
+});
 // The project as a file, opened again: the same tracks, clip for clip, its
 // media found.
 const tracksOf = (text: string) => text.split("\n").filter((line) => /^[VTAGE]\d/.test(line));

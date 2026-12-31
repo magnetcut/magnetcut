@@ -12,6 +12,7 @@ import {
 } from "@/export/native";
 import type { ExportFormat } from "@/export";
 import type { FilterPasses } from "@/export/filters";
+import type { ExportPulse } from "@/export/watch";
 import {
 	FORMAT_NAMES,
 	VIDEO_CODEC_NAMES,
@@ -294,6 +295,8 @@ type NativeExporterParams = {
 	audio?: AsyncGenerator<AudioBuffer, void, undefined>;
 	/** Filters on each video and on the frame (`export/filters.ts`). */
 	filters?: FilterPasses;
+	/** Told as the export moves (`export/watch.ts`). */
+	pulse?: ExportPulse;
 };
 
 export type NativeExporterEvents = {
@@ -318,6 +321,7 @@ export class NativeSceneExporter extends EventEmitter<NativeExporterEvents> {
 	async export({ rootNode }: { rootNode: RootNode }): Promise<boolean> {
 		const session = await NativeExportSession.start({
 			options: this.params.options,
+			pulse: this.params.pulse,
 		});
 		try {
 			const isMade = await this.write({ rootNode, session });

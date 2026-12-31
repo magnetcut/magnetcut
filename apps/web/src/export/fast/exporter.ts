@@ -764,6 +764,7 @@ async function addFastSound({
 	mediaAssets,
 	format,
 	total,
+	onStep,
 }: {
 	output: Output;
 	audio: ExportAudioSettings | null;
@@ -775,6 +776,8 @@ async function addFastSound({
 	format: ExportFormat;
 	/** The export's length, in seconds. */
 	total: number;
+	/** Told as the sound is mixed. */
+	onStep?: () => void;
 }): Promise<{
 	feed: SoundFeed | null;
 	soundtrack: AsyncGenerator<AudioBuffer, void, undefined> | null;
@@ -799,6 +802,7 @@ async function addFastSound({
 		mediaAssets,
 		duration: Math.round(total * TICKS_PER_SECOND),
 		loudness: audio.loudness,
+		onStep,
 	});
 	if (!soundtrack) return { feed: null, soundtrack: null };
 	const audioSource = await createSoundtrackSource({
@@ -893,6 +897,7 @@ export async function exportFast({
 	file,
 	tags,
 	onProgress,
+	onStep,
 	isCancelled,
 }: {
 	tracks: SceneTracks;
@@ -905,6 +910,8 @@ export async function exportFast({
 	/** The project's details, written into the file. */
 	tags?: FileTags;
 	onProgress?: (progress: number) => void;
+	/** Told as the sound is mixed, too. */
+	onStep?: () => void;
 	isCancelled: () => boolean;
 }): Promise<ExportOutput | null> {
 	const clips = collectFastClips({ tracks, mediaAssets });
@@ -951,6 +958,7 @@ export async function exportFast({
 			mediaAssets,
 			format,
 			total,
+			onStep,
 		});
 		soundtrack = sound.soundtrack;
 

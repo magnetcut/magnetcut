@@ -1,8 +1,8 @@
 // The app's open, save and folder dialogs: over the editor's window, and
 // answered off the async runtime's threads, which their blocking calls would
-// hold.
+// hold. And its question about an export whose window has stopped answering.
 //
-// They show the files their filter's extensions name. macOS and Windows match
+// The first show the files their filter's extensions name. macOS and Windows match
 // those whatever their case; GTK, on Linux and the BSDs, matches its patterns
 // ("*.mp4") exactly, and so hid "CLIP.MP4". There, each letter is given as
 // both ("[mM][pP]4"), a pattern GTK reads as a glob.
@@ -10,7 +10,9 @@
 use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager, Runtime};
-use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
+use tauri_plugin_dialog::{
+    DialogExt, FileDialogBuilder, FilePath, MessageDialogButtons, MessageDialogKind,
+};
 
 /// A file dialog over the editor's window (a sheet on macOS), opening in
 /// `folder` if that's one.
@@ -56,6 +58,32 @@ pub async fn pick_folder<R: Runtime>(
     Ok(answer(move || dialog.blocking_pick_folder())
         .await?
         .and_then(into_path))
+}
+
+/// Asks whether to quit, as the editor's page has stopped while exporting the
+/// film `name`: waits for the answer, on a thread of the caller's own. Over
+/// the window if it's shown.
+pub fn asks_to_quit<R: Runtime>(app: &AppHandle<R>, name: &str) -> bool {
+    let mut dialog = app
+        .dialog()
+        .message(format!(
+            "MagnetCut's window stopped answering while it exported \u{201c}{name}\u{201d}, so the \
+             export can't go on. Quit MagnetCut, open it again, and export once more: your project \
+             is saved as you edit it."
+        ))
+        .title("The export is stuck")
+        .kind(MessageDialogKind::Error)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Quit MagnetCut".into(),
+            "Keep waiting".into(),
+        ));
+    if let Some(window) = app
+        .get_webview_window(crate::MAIN_WINDOW)
+        .filter(|window| window.is_visible().unwrap_or(false))
+    {
+        dialog = dialog.parent(&window);
+    }
+    dialog.blocking_show()
 }
 
 async fn answer<T: Send + 'static>(ask: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {

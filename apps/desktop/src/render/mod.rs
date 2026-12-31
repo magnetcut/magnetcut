@@ -48,6 +48,9 @@ mod subtitle;
 #[cfg(test)]
 mod tests;
 mod turn;
+// An export that has stopped moving: the editor's questions about it, and the
+// user's, when it's the editor that has stopped.
+mod watch;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -63,6 +66,7 @@ use tauri::ipc::{InvokeBody, Request};
 use tauri::{Manager, State};
 
 use crate::activity::Activity;
+use crate::dialog;
 use crate::export::{self, Exports};
 use crate::media::MediaFiles;
 use decode::VideoReader;
@@ -75,6 +79,7 @@ use settings::{
 };
 
 use settings::FileTags;
+use watch::Pulse;
 
 /// Puts an export the editor made (mediabunny's) in the place of the file
 /// picked for it, with its details, `tags`, written into it first if it's an
@@ -106,6 +111,8 @@ pub async fn commit_export_file(
 #[derive(Default)]
 pub struct NativeExports {
     sessions: Mutex<HashMap<u32, Session>>,
+    /// Those being finished, and how each that has been ended.
+    finishing: Mutex<HashMap<u32, Option<Result<(), String>>>>,
     next_id: AtomicU32,
 }
 
@@ -114,6 +121,7 @@ struct Session {
     worker: JoinHandle<()>,
     /// Why the export stopped, once it has.
     failure: Arc<Mutex<Option<String>>>,
+    pulse: Arc<Pulse>,
     path: PathBuf,
     _activity: Activity,
 }
@@ -257,6 +265,7 @@ pub struct AudioCopy {
 /// Starts an export: its id, once the GPU and the file are ready.
 #[tauri::command]
 pub async fn native_export_start(
+    app: tauri::AppHandle,
     exports: State<'_, Exports>,
     native: State<'_, NativeExports>,
     media: State<'_, MediaFiles>,
@@ -280,8 +289,10 @@ pub async fn native_export_start(
     let (sender, receiver) = mpsc::sync_channel(QUEUE);
     let (ready_sender, ready) = mpsc::channel();
     let failure = Arc::new(Mutex::new(None));
+    let pulse = Arc::new(Pulse::default());
     let worker = {
         let failure = Arc::clone(&failure);
+        let pulse = Arc::clone(&pulse);
         let path = path.clone();
         thread::Builder::new()
             .name("export".into())
@@ -293,6 +304,7 @@ pub async fn native_export_start(
                     &receiver,
                     &ready_sender,
                     &failure,
+                    &pulse,
                 );
             })
             .map_err(|error| error.to_string())?
@@ -308,17 +320,79 @@ pub async fn native_export_start(
         return Err(error);
     }
     let id = native.next_id.fetch_add(1, Ordering::Relaxed);
+    listen_for_the_editor(&app, id, Arc::clone(&pulse), &path);
+    // Those that ended were asked about, if at all, before this one.
+    lock(&native.finishing).retain(|_, result| result.is_none());
     lock(&native.sessions).insert(
         id,
         Session {
             sender,
             worker,
             failure,
+            pulse,
             path,
             _activity: Activity::begin("Exporting a film"),
         },
     );
     Ok(id)
+}
+
+/// Asks the user what to do if the editor's page stops while it's making the
+/// export `id`: it can't be finished, and nothing in the window says so.
+fn listen_for_the_editor(app: &tauri::AppHandle, id: u32, pulse: Arc<Pulse>, path: &Path) {
+    let app = app.clone();
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let listener = thread::Builder::new()
+        .name("export watch".into())
+        .spawn(move || {
+            watch::listen(
+                &pulse,
+                watch::QUIET_TICKS,
+                || {
+                    thread::sleep(watch::TICK);
+                    lock(&app.state::<NativeExports>().sessions).contains_key(&id)
+                },
+                || {
+                    eprintln!("export: no word from the editor");
+                    let waits = !dialog::asks_to_quit(&app, &name);
+                    if !waits {
+                        // Which deletes what the export had written.
+                        app.exit(0);
+                    }
+                    waits
+                },
+            );
+        });
+    if let Err(error) = listener {
+        eprintln!("export watch: {error}");
+    }
+}
+
+/// Where an export has got, for the editor waiting for an answer.
+#[tauri::command]
+pub fn native_export_state(
+    native: State<'_, NativeExports>,
+    session: u32,
+) -> Result<watch::State, String> {
+    if let Some(session) = lock(&native.sessions).get(&session) {
+        session.pulse.hear();
+        return Ok(session.pulse.state(lock(&session.failure).clone()));
+    }
+    lock(&native.finishing)
+        .get(&session)
+        .map(|result| watch::State::finishing(result.as_ref()))
+        .ok_or_else(|| "no such export".into())
+}
+
+/// The editor's page is alive, and making the export.
+#[tauri::command]
+pub fn native_export_alive(native: State<'_, NativeExports>, session: u32) {
+    if let Some(session) = lock(&native.sessions).get(&session) {
+        session.pulse.hear();
+    }
 }
 
 /// One of the editor's drawings, for the frames that follow: the body is its
@@ -401,7 +475,22 @@ pub async fn native_export_frame(
         videos,
         released,
     };
-    send(&native, session, message).await
+    send(&native, session, message).await?;
+    if loses_an_answer(&native, session) {
+        std::future::pending::<()>().await;
+    }
+    Ok(())
+}
+
+/// Whether this frame's answer never comes, for the agent check
+/// (scripts/agent-check.ts) to see what the editor makes of it: one's, in an
+/// export to "…-lost-answer.mp4". Never in a release.
+fn loses_an_answer(native: &NativeExports, session: u32) -> bool {
+    crate::agent::is_test()
+        && lock(&native.sessions).get(&session).is_some_and(|session| {
+            let stem = session.path.file_stem().and_then(|stem| stem.to_str());
+            stem.is_some_and(|stem| stem.ends_with("-lost-answer")) && session.pulse.has_sent(5)
+        })
 }
 
 /// The mix's next samples: the body is 32-bit floats, interleaved, little
@@ -441,9 +530,13 @@ pub async fn native_export_finish(
     native: State<'_, NativeExports>,
     session: u32,
 ) -> Result<(), String> {
-    let session = lock(&native.sessions)
-        .remove(&session)
-        .ok_or("no such export")?;
+    let id = session;
+    let session = {
+        let mut sessions = lock(&native.sessions);
+        let session = sessions.remove(&id).ok_or("no such export")?;
+        lock(&native.finishing).insert(id, None);
+        session
+    };
     let (reply, finished) = mpsc::channel();
     // The activity lasts until the file's finished.
     let Session {
@@ -452,6 +545,7 @@ pub async fn native_export_finish(
         failure,
         path,
         _activity,
+        ..
     } = session;
     let result = tauri::async_runtime::spawn_blocking(move || {
         let sent = sender.send(Message::Finish(reply));
@@ -464,10 +558,13 @@ pub async fn native_export_finish(
         result.map_err(|error| lock(&failure).clone().unwrap_or(error))
     })
     .await
-    .map_err(|error| error.to_string())?;
-    result?;
-    exports.add_saved(path);
-    Ok(())
+    .map_err(|error| error.to_string())
+    .flatten();
+    if result.is_ok() {
+        exports.add_saved(path);
+    }
+    lock(&native.finishing).insert(id, Some(result.clone()));
+    result
 }
 
 /// Stops an export, deleting what it had written.
@@ -525,14 +622,22 @@ impl NativeExports {
 /// Hands a message to the export's thread, waiting while it's behind: why
 /// it stopped, if it has.
 async fn send(native: &NativeExports, session: u32, message: Message) -> Result<(), String> {
-    let (sender, failure) = {
+    let (sender, failure, pulse) = {
         let sessions = lock(&native.sessions);
         let session = sessions.get(&session).ok_or("no such export")?;
-        (session.sender.clone(), Arc::clone(&session.failure))
+        (
+            session.sender.clone(),
+            Arc::clone(&session.failure),
+            Arc::clone(&session.pulse),
+        )
     };
+    pulse.hear();
     let sent = tauri::async_runtime::spawn_blocking(move || sender.send(message))
         .await
         .map_err(|error| error.to_string())?;
+    if sent.is_ok() {
+        pulse.sent();
+    }
     sent.map_err(|_| {
         lock(&failure)
             .clone()
@@ -549,6 +654,7 @@ fn run(
     receiver: &Receiver<Message>,
     ready: &mpsc::Sender<Result<(), String>>,
     failure: &Mutex<Option<String>>,
+    pulse: &Pulse,
 ) {
     // Before the encoder, whose threads start at it.
     let mut priority = priority::ExportThread::start();
@@ -585,6 +691,7 @@ fn run(
             *lock(failure) = Some(error);
             break;
         }
+        pulse.handled();
     }
     // Cancelled, or stopped by an error: nothing's kept.
     worker.cancel();
@@ -798,6 +905,7 @@ mod abandoned {
                 sender,
                 worker,
                 failure: Arc::new(Mutex::new(None)),
+                pulse: Arc::default(),
                 path: partial.clone(),
                 _activity: Activity::begin("Testing"),
             },

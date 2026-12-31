@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## Unreleased
 
+### Fixed
+- An export that gets stuck says so, rather than waiting for ever: it ends with an error, usually
+  within a minute, and leaves no file behind. If it's MagnetCut's window that has stopped
+  answering, a message offers to quit.
+- Cancel ends a stuck export too.
+- On a Mac, a long export goes on behind other windows, or with MagnetCut minimised or hidden:
+  macOS put its page to sleep after about eight minutes there, and the export could stop.
+
 ## [0.1.10] - 2026-12-29
 
 ### Changed

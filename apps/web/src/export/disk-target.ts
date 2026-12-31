@@ -61,9 +61,12 @@ export interface ExportFile {
 function toExportFile({
 	id,
 	isExport,
+	onStep,
 }: {
 	id: number;
 	isExport: boolean;
+	/** Told as each chunk is written. */
+	onStep?: () => void;
 }): ExportFile {
 	// Kept once closed, but still discarded after that: mediabunny closes the
 	// file when its output is cancelled, before the export discards it. Only
@@ -91,6 +94,7 @@ function toExportFile({
 		await invoke("write_export_file", data, {
 			headers: { "export-id": String(id), position: String(position) },
 		});
+		onStep?.();
 	};
 	return {
 		writable: new WritableStream<StreamTargetChunk>({
@@ -111,11 +115,14 @@ function toExportFile({
  */
 export async function openExportFile({
 	path,
+	onStep,
 }: {
 	path: string;
+	/** Told as each chunk is written. */
+	onStep?: () => void;
 }): Promise<ExportFile> {
 	const id = await invoke<number>("open_export_file", { path });
-	return toExportFile({ id, isExport: true });
+	return toExportFile({ id, isExport: true, onStep });
 }
 
 /** The folder of a file's path. */
