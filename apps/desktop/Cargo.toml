@@ -37,7 +37,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 # The bookmarks of the media files the editor reads where they are; agents'
 # tokens (src/agent/).
-base64 = "0.22"
+base64 = "0.23"
 # Connect (src/agent/clients.rs): OpenCode's settings (JSON with comments) and
 # Codex's (TOML) edited to add MagnetCut's server or take it out, the user's
 # comments and layout kept; Claude Code run from a folder only this user can
